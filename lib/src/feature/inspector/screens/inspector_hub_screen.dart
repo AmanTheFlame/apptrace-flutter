@@ -12,6 +12,7 @@ import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 
 import 'package:apptrace_flutter/src/feature/db/apptrace_feature_db.dart';
+import 'package:apptrace_flutter/src/feature/devtools/apptrace_feature_devtools.dart';
 import 'package:apptrace_flutter/src/feature/mock/apptrace_feature_mock.dart';
 import 'package:apptrace_flutter/src/feature/settings/apptrace_feature_settings.dart';
 import 'package:apptrace_flutter/src/feature/feed/apptrace_feature_feed.dart';
@@ -84,7 +85,7 @@ class _InspectorHubBodyState extends ConsumerState<_InspectorHubBody> {
   @override
   void initState() {
     super.initState();
-    _activeTab = widget.initialTab.clamp(0, 3);
+    _activeTab = widget.initialTab.clamp(0, 4);
   }
 
   void _switchTab(int index) {
@@ -158,7 +159,7 @@ class _InspectorHubBodyState extends ConsumerState<_InspectorHubBody> {
                     logs: logs,
                     events: events,
                     padding: tabPadding,
-                    onOpenSettings: () => _switchTab(3),
+                    onOpenSettings: () => _switchTab(4),
                     onDeleteItems: (logIds, eventIds) {
                       ref.read(inspectorNotifierProvider.notifier).dispatch(
                         DeleteFeedItems(logIds: logIds, eventIds: eventIds),
@@ -182,6 +183,10 @@ class _InspectorHubBodyState extends ConsumerState<_InspectorHubBody> {
                           .read(inspectorNotifierProvider.notifier)
                           .dispatch(SelectDbTab(index));
                     },
+                  ),
+                  AppTraceCurlTab(
+                    palette: palette,
+                    padding: tabPadding,
                   ),
                   AppTraceSettingsTab(
                     palette: palette,
@@ -418,7 +423,7 @@ class _InspectorHubBodyState extends ConsumerState<_InspectorHubBody> {
                     )
                   : null,
             ),
-          ] else if (_activeTab == 3) ...[
+          ] else if (_activeTab == 4) ...[
             Padding(
               padding: const EdgeInsets.only(right: 12),
               child: Text(
@@ -471,6 +476,12 @@ class _InspectorHubBodyState extends ConsumerState<_InspectorHubBody> {
           _navItem(
             p,
             index: 3,
+            icon: Icons.send_rounded,
+            label: 'cURL',
+          ),
+          _navItem(
+            p,
+            index: 4,
             icon: Icons.tune_rounded,
             label: s.tabSettings,
           ),

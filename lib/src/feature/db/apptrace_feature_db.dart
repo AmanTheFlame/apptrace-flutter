@@ -2,3 +2,4 @@
 library;
 
 export 'database_tab.dart';
+export 'db_table_detail_screen.dart';

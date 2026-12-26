@@ -8,6 +8,8 @@ import 'package:apptrace_flutter/src/core/network/apptrace_core_network.dart';
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 import 'package:apptrace_flutter/src/feature/mock/apptrace_feature_mock.dart';
 
+import 'replay_edit_sheet.dart';
+
 enum _DetailTab { overview, request, response, curl, timing, mock }
 
 /// Detail screen for inspecting captured HTTP transactions and event traces.
@@ -335,6 +337,19 @@ class _AppTraceActionDetailScreenState
                   ],
                 ),
               ),
+              if (widget.networkLog != null) ...[
+                const SizedBox(width: 8),
+                AppTraceHeaderIconButton(
+                  icon: Icons.replay_rounded,
+                  tooltip: 'Replay and edit request',
+                  palette: p,
+                  onPressed: () => ReplayEditSheet.show(
+                    context,
+                    log: widget.networkLog!,
+                    palette: p,
+                  ),
+                ),
+              ],
               const SizedBox(width: 8),
               AppTraceHeaderIconButton(
                 icon: _searchOpen ? Icons.close : Icons.search,

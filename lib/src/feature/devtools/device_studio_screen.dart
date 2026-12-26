@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -5,6 +7,13 @@ import 'package:apptrace_flutter/src/data/apptrace_data.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
+
+import 'app_file_browser.dart';
+import 'background_jobs_registry.dart';
+import 'bug_snapshot_builder.dart';
+import 'feature_flag_registry.dart';
+import 'layout_inspector_helper.dart';
+import 'widget_rebuild_tracker.dart';
 
 /// On-device **Device Studio** screen matching AppTraceCore Android's optional
 /// `Logcat`, `Profiler`, and `Memory Leaks` studio tools in pure Flutter.
@@ -31,14 +40,21 @@ class _AppTraceDeviceStudioScreenState
     extends State<AppTraceDeviceStudioScreen> {
   final PageController _pageController = PageController();
   final TextEditingController _searchController = TextEditingController();
+  final TextEditingController _flagKeyController = TextEditingController();
+  final TextEditingController _flagValueController = TextEditingController();
   int _activeTab = 0;
   String _query = '';
   String _levelFilter = 'ALL';
+  String? _layoutTreeText;
+  String? _filePreviewTitle;
+  String? _filePreviewBody;
 
   @override
   void dispose() {
     _pageController.dispose();
     _searchController.dispose();
+    _flagKeyController.dispose();
+    _flagValueController.dispose();
     super.dispose();
   }
 
@@ -56,7 +72,7 @@ class _AppTraceDeviceStudioScreenState
     final p = widget.palette;
     final logs = AppTraceCore.logs;
     final events = AppTraceCore.events;
-    const tabs = ['Logs', 'Profiler', 'Leaks'];
+    const tabs = ['Logs', 'Profiler', 'Leaks', 'Rebuilds', 'Tools'];
 
     return Scaffold(
       backgroundColor: p.background,
@@ -109,6 +125,8 @@ class _AppTraceDeviceStudioScreenState
           _buildLogsTab(p, logs, events),
           _buildProfilerTab(p, logs, events),
           _buildLeaksTab(p, events),
+          _buildRebuildsTab(p),
+          _buildToolsTab(p, logs, events),
         ],
       ),
     );
@@ -460,6 +478,510 @@ class _AppTraceDeviceStudioScreenState
           ),
           const SizedBox(height: 8),
         ],
+      ],
+    );
+  }
+
+  Widget _buildRebuildsTab(AppTracePalette p) {
+    return ValueListenableBuilder<List<WidgetRebuildEntry>>(
+      valueListenable: WidgetRebuildTracker.notifier,
+      builder: (context, entries, _) {
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Widget Rebuild Tracker',
+                    style: AppTraceTokens.titleMd(p.onSurface),
+                  ),
+                ),
+                TextButton(
+                  onPressed: entries.isEmpty
+                      ? null
+                      : () => WidgetRebuildTracker.clear(),
+                  child: Text(
+                    'Clear',
+                    style: AppTraceTokens.labelMd(
+                      entries.isEmpty ? p.onSurfaceVariant : p.error,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Wrap any widget with AppTraceRebuildMonitor(name: "...", child: ...) or call WidgetRebuildTracker.record("MyWidget").',
+              style: AppTraceTokens.bodySm(p.onSurfaceVariant),
+            ),
+            const SizedBox(height: 12),
+            if (entries.isEmpty)
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 32),
+                  child: Text(
+                    'No widget rebuilds recorded yet.',
+                    style: AppTraceTokens.bodySm(p.onSurfaceVariant),
+                  ),
+                ),
+              )
+            else
+              for (final entry in entries) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: p.surface,
+                    borderRadius: BorderRadius.circular(
+                      AppTraceTokens.radiusMd,
+                    ),
+                    border: Border.all(color: p.outlineVariant),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              entry.name,
+                              style: AppTraceTokens.monoMd(p.onSurface),
+                            ),
+                            if (entry.tag.isNotEmpty)
+                              Text(
+                                entry.tag,
+                                style: AppTraceTokens.bodySm(
+                                  p.onSurfaceVariant,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      AppTraceToneBadge(
+                        label: '${entry.count}x',
+                        tone: entry.count >= 10
+                            ? AppTraceTone.warning
+                            : AppTraceTone.info,
+                        palette: p,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildToolsTab(
+    AppTracePalette p,
+    List<NetworkLog> logs,
+    List<TraceEvent> events,
+  ) {
+    final mq = MediaQuery.of(context);
+    final deviceInfo = <String, String>{
+      'Platform': Theme.of(context).platform.name,
+      'Screen':
+          '${mq.size.width.round()}x${mq.size.height.round()}dp (${mq.devicePixelRatio.toStringAsFixed(1)}x)',
+      'Theme': mq.platformBrightness.name,
+      'Text Scale': mq.textScaler.scale(1.0).toStringAsFixed(2),
+    };
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: p.surface,
+            borderRadius: BorderRadius.circular(AppTraceTokens.radiusMd),
+            border: Border.all(color: p.outlineVariant),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'DEVICE & BUG SNAPSHOT',
+                    style: AppTraceTokens.labelXs(p.onSurfaceVariant),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      final md = BugSnapshotBuilder.buildMarkdown(
+                        deviceInfo: deviceInfo,
+                        logs: logs,
+                        events: events,
+                        rebuilds: WidgetRebuildTracker.entries,
+                        jobs: BackgroundJobsRegistry.jobs,
+                      );
+                      Clipboard.setData(ClipboardData(text: md));
+                      ScaffoldMessenger.of(context)
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(
+                          const SnackBar(
+                            content: Text('Bug snapshot copied to clipboard'),
+                            duration: Duration(seconds: 2),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                    },
+                    child: Text(
+                      'Copy Report',
+                      style: AppTraceTokens.labelMd(p.primary),
+                    ),
+                  ),
+                ],
+              ),
+              for (final entry in deviceInfo.entries) ...[
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      entry.key,
+                      style: AppTraceTokens.bodySm(p.onSurfaceVariant),
+                    ),
+                    Text(
+                      entry.value,
+                      style: AppTraceTokens.monoSm(p.onSurface),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        ValueListenableBuilder<List<FeatureFlagEntry>>(
+          valueListenable: FeatureFlagRegistry.notifier,
+          builder: (context, flags, _) {
+            return Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: p.surface,
+                borderRadius: BorderRadius.circular(AppTraceTokens.radiusMd),
+                border: Border.all(color: p.outlineVariant),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'FEATURE FLAGS (${flags.length})',
+                    style: AppTraceTokens.labelXs(p.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 8),
+                  if (flags.isEmpty)
+                    Text(
+                      'Register flags with FeatureFlagRegistry.registerBoolean(...).',
+                      style: AppTraceTokens.bodySm(p.onSurfaceVariant),
+                    )
+                  else
+                    for (final flag in flags)
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              flag.key,
+                              style: AppTraceTokens.monoSm(p.onSurface),
+                            ),
+                          ),
+                          if (flag.isBoolean)
+                            Switch(
+                              value:
+                                  flag.effectiveValue.toLowerCase() == 'true',
+                              onChanged: (v) => FeatureFlagRegistry.setOverride(
+                                flag.key,
+                                v.toString(),
+                              ),
+                            )
+                          else ...[
+                            Text(
+                              flag.effectiveValue,
+                              style: AppTraceTokens.monoSm(p.primary),
+                            ),
+                            if (flag.isOverridden)
+                              TextButton(
+                                onPressed: () =>
+                                    FeatureFlagRegistry.clearOverride(flag.key),
+                                child: Text(
+                                  'Reset',
+                                  style: AppTraceTokens.labelXs(p.error),
+                                ),
+                              ),
+                          ],
+                        ],
+                      ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _flagKeyController,
+                          onChanged: (_) => setState(() {}),
+                          style: AppTraceTokens.monoSm(p.onSurface),
+                          decoration: InputDecoration(
+                            hintText: 'flag_key',
+                            isDense: true,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: _flagValueController,
+                          style: AppTraceTokens.monoSm(p.onSurface),
+                          decoration: InputDecoration(
+                            hintText: 'true / value',
+                            isDense: true,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: _flagKeyController.text.trim().isEmpty
+                          ? null
+                          : () {
+                              final k = _flagKeyController.text.trim();
+                              final v = _flagValueController.text.trim();
+                              FeatureFlagRegistry.setOverride(
+                                k,
+                                v.isEmpty ? 'true' : v,
+                              );
+                              _flagKeyController.clear();
+                              _flagValueController.clear();
+                              setState(() {});
+                            },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: p.primary,
+                        foregroundColor: p.onPrimary,
+                        disabledBackgroundColor: p.surfaceContainerLow,
+                      ),
+                      child: const Text('Apply Override'),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 12),
+        ValueListenableBuilder<List<BackgroundJobRecord>>(
+          valueListenable: BackgroundJobsRegistry.notifier,
+          builder: (context, jobs, _) {
+            return Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: p.surface,
+                borderRadius: BorderRadius.circular(AppTraceTokens.radiusMd),
+                border: Border.all(color: p.outlineVariant),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'BACKGROUND JOBS (${jobs.length})',
+                        style: AppTraceTokens.labelXs(p.onSurfaceVariant),
+                      ),
+                      if (jobs.isNotEmpty)
+                        TextButton(
+                          onPressed: BackgroundJobsRegistry.clear,
+                          child: Text(
+                            'Clear',
+                            style: AppTraceTokens.labelXs(p.error),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (jobs.isEmpty)
+                    Text(
+                      'Forward jobs with BackgroundJobsRegistry.record(...).',
+                      style: AppTraceTokens.bodySm(p.onSurfaceVariant),
+                    )
+                  else
+                    for (final job in jobs)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Text(
+                          '[${job.status.label}] ${job.name} (retries: ${job.retryCount})',
+                          style: AppTraceTokens.monoSm(p.onSurface),
+                        ),
+                      ),
+                ],
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: p.surface,
+            borderRadius: BorderRadius.circular(AppTraceTokens.radiusMd),
+            border: Border.all(color: p.outlineVariant),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'LAYOUT HIERARCHY SNAPSHOT',
+                style: AppTraceTokens.labelXs(p.onSurfaceVariant),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () {
+                        final nodes = LayoutInspectorHelper.captureTree(context);
+                        setState(() {
+                          _layoutTreeText = nodes.isEmpty
+                              ? 'No active widget tree'
+                              : LayoutInspectorHelper.formatTree(nodes);
+                        });
+                      },
+                      child: const Text('Capture Tree'),
+                    ),
+                  ),
+                  if (_layoutTreeText != null) ...[
+                    const SizedBox(width: 8),
+                    TextButton(
+                      onPressed: () {
+                        Clipboard.setData(ClipboardData(text: _layoutTreeText!));
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            const SnackBar(
+                              content: Text('Layout tree copied'),
+                              duration: Duration(seconds: 2),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                      },
+                      child: Text(
+                        'Copy',
+                        style: AppTraceTokens.labelMd(p.primary),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              if (_layoutTreeText != null) ...[
+                const SizedBox(height: 8),
+                SelectableText(
+                  _layoutTreeText!,
+                  style: AppTraceTokens.monoSm(p.onSurface),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Builder(
+          builder: (context) {
+            final entries = AppFileBrowser.listEntries(Directory.systemTemp);
+            return Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: p.surface,
+                borderRadius: BorderRadius.circular(AppTraceTokens.radiusMd),
+                border: Border.all(color: p.outlineVariant),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'FILE & CACHE BROWSER (${entries.length})',
+                    style: AppTraceTokens.labelXs(p.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 8),
+                  if (entries.isEmpty)
+                    Text(
+                      'Empty cache directory',
+                      style: AppTraceTokens.bodySm(p.onSurfaceVariant),
+                    )
+                  else
+                    for (final entry in entries.take(20))
+                      Row(
+                        children: [
+                          Expanded(
+                            child: InkWell(
+                              onTap: entry.isDirectory
+                                  ? null
+                                  : () => setState(() {
+                                      _filePreviewTitle = entry.name;
+                                      _filePreviewBody =
+                                          AppFileBrowser.readPreview(
+                                            File(entry.path),
+                                          );
+                                    }),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 4,
+                                ),
+                                child: Text(
+                                  '${entry.isDirectory ? '📁' : '📄'} ${entry.name}'
+                                  '${entry.isDirectory ? '' : ' (${AppFileBrowser.formatSize(entry.sizeBytes)})'}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTraceTokens.monoSm(p.onSurface),
+                                ),
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              if (AppFileBrowser.deleteEntry(entry.path)) {
+                                setState(() {
+                                  if (_filePreviewTitle == entry.name) {
+                                    _filePreviewTitle = null;
+                                    _filePreviewBody = null;
+                                  }
+                                });
+                              }
+                            },
+                            child: Text(
+                              'Delete',
+                              style: AppTraceTokens.labelXs(p.error),
+                            ),
+                          ),
+                        ],
+                      ),
+                  if (_filePreviewTitle != null &&
+                      _filePreviewBody != null) ...[
+                    Divider(color: p.outlineVariant.withValues(alpha: 0.6)),
+                    Text(
+                      'Preview: $_filePreviewTitle',
+                      style: AppTraceTokens.labelXs(p.primary),
+                    ),
+                    const SizedBox(height: 4),
+                    SelectableText(
+                      _filePreviewBody!,
+                      style: AppTraceTokens.monoSm(p.onSurface),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
+        ),
       ],
     );
   }

@@ -20,6 +20,28 @@ enum AppTraceLanguage {
   const AppTraceLanguage(this.code, this.label);
 }
 
+/// Simulated network condition applied by `AppTraceDioInterceptor`.
+enum NetworkSimulationMode {
+  none('Off'),
+  fast4g('4G', latencyMs: 250),
+  slow3g('Slow 3G', latencyMs: 1500),
+  highLatency('3s Lag', latencyMs: 3000),
+  server500('HTTP 500', failStatusCode: 500),
+  offline('Offline', failOffline: true);
+
+  final String label;
+  final int latencyMs;
+  final bool failOffline;
+  final int? failStatusCode;
+
+  const NetworkSimulationMode(
+    this.label, {
+    this.latencyMs = 0,
+    this.failOffline = false,
+    this.failStatusCode,
+  });
+}
+
 /// UI and behavior preferences for the Inspector Hub.
 class AppTraceSettings {
   final ThemeMode themeMode;
@@ -33,6 +55,7 @@ class AppTraceSettings {
   final int anrThresholdMs;
   final bool biometricLockEnabled;
   final int biometricGraceSeconds;
+  final NetworkSimulationMode networkSimulationMode;
 
   const AppTraceSettings({
     this.themeMode = ThemeMode.system,
@@ -46,6 +69,7 @@ class AppTraceSettings {
     this.anrThresholdMs = 5000,
     this.biometricLockEnabled = false,
     this.biometricGraceSeconds = 120,
+    this.networkSimulationMode = NetworkSimulationMode.none,
   });
 
   AppTraceSettings copyWith({
@@ -60,6 +84,7 @@ class AppTraceSettings {
     int? anrThresholdMs,
     bool? biometricLockEnabled,
     int? biometricGraceSeconds,
+    NetworkSimulationMode? networkSimulationMode,
   }) {
     return AppTraceSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -76,6 +101,8 @@ class AppTraceSettings {
       biometricLockEnabled: biometricLockEnabled ?? this.biometricLockEnabled,
       biometricGraceSeconds:
           biometricGraceSeconds ?? this.biometricGraceSeconds,
+      networkSimulationMode:
+          networkSimulationMode ?? this.networkSimulationMode,
     );
   }
 }

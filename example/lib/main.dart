@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:apptrace_flutter/apptrace_flutter.dart';
@@ -170,6 +171,27 @@ void _seedSampleData() {
         {'key': 'access_token', 'value': 'eyJhbGciOiJIUzI1NiIs...'},
         {'key': 'refresh_token', 'value': 'rft_9928172abce...'},
       ],
+    ),
+  );
+
+  // Sample Feature Flags & Background Jobs for Device Studio → Tools
+  FeatureFlagRegistry.registerBoolean('new_onboarding', defaultValue: false);
+  FeatureFlagRegistry.registerBoolean('biometric_gate', defaultValue: true);
+  FeatureFlagRegistry.registerString('banner_text', defaultValue: 'Welcome');
+  BackgroundJobsRegistry.record(
+    BackgroundJobRecord(
+      id: 'job-sync-1',
+      name: 'CatalogSyncWorker',
+      status: BackgroundJobStatus.running,
+      retryCount: 0,
+    ),
+  );
+  BackgroundJobsRegistry.record(
+    BackgroundJobRecord(
+      id: 'job-upload-2',
+      name: 'AnalyticsUploadWorker',
+      status: BackgroundJobStatus.succeeded,
+      retryCount: 1,
     ),
   );
 }
@@ -444,7 +466,71 @@ class _DemoHomeScreenState extends State<DemoHomeScreen> {
             icon: const Icon(Icons.timer_off_outlined),
             label: const Text('Log Simulated ANR'),
           ),
+          const SizedBox(height: 12),
+          const _LiveRebuildTickerCard(),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () {
+              for (var i = 0; i < 12; i++) {
+                WidgetRebuildTracker.record(
+                  i % 3 == 0 ? 'SampleHeader' : 'ProductCard',
+                  tag: 'DemoHome',
+                );
+              }
+              setState(
+                () => _lastResult =
+                    'Tracked 12 widget rebuilds — check Device Studio → Rebuilds',
+              );
+            },
+            icon: const Icon(Icons.speed),
+            label: const Text('Simulate Rebuild'),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+/// Auto-ticks every second with zero clicks so you can immediately verify
+/// Flutter widget rebuild tracking under Device Studio → Rebuilds.
+class _LiveRebuildTickerCard extends StatefulWidget {
+  const _LiveRebuildTickerCard();
+
+  @override
+  State<_LiveRebuildTickerCard> createState() => _LiveRebuildTickerCardState();
+}
+
+class _LiveRebuildTickerCardState extends State<_LiveRebuildTickerCard> {
+  Timer? _timer;
+  int _tick = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _tick++);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppTraceRebuildMonitor(
+      name: 'LiveRebuildTickerCard',
+      tag: 'Sample',
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Text(
+            'Live auto-rebuild tick: $_tick (no click needed)',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
       ),
     );
   }

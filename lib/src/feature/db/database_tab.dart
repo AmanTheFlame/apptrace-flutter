@@ -7,6 +7,8 @@ import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 import 'package:apptrace_flutter/src/data/apptrace_data.dart';
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 
+import 'db_table_detail_screen.dart';
+
 /// Tab 2: Local DB & Key-Value Storage Inspector covering Android, iOS, and Web
 /// stores. Each discovered [DbTable] becomes its own tab so swiping switches
 /// directly from table to table.
@@ -448,6 +450,25 @@ class _AppTraceDatabaseTabState extends ConsumerState<AppTraceDatabaseTab> {
                         ),
                       ),
                     const Spacer(),
+                    TextButton.icon(
+                      onPressed: () => AppTraceDbTableDetailScreen.open(
+                        context,
+                        table: table,
+                        palette: p,
+                      ),
+                      icon: Icon(
+                        Icons.open_in_full_rounded,
+                        size: 14,
+                        color: p.primary,
+                      ),
+                      label: Text(
+                        'Details',
+                        style: AppTraceTokens.labelSm(p.primary),
+                      ),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ),
                     TextButton.icon(
                       onPressed: () => _copyJson(table),
                       icon: Icon(Icons.copy, size: 14, color: p.primary),

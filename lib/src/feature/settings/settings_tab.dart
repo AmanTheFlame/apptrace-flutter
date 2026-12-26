@@ -304,12 +304,57 @@ class AppTraceSettingsTab extends ConsumerWidget {
           ],
           _divider(dividerColor),
 
+          // NETWORK SIMULATION
+          _sectionHeader(p, 'NETWORK SIMULATION'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Throttle latency or simulate offline / 500 errors on every Dio call',
+                  style: AppTraceTokens.bodySm(p.onSurfaceVariant),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final mode in NetworkSimulationMode.values)
+                      ChoiceChip(
+                        label: Text(
+                          mode.label,
+                          style: AppTraceTokens.labelXs(
+                            settings.networkSimulationMode == mode
+                                ? p.onPrimary
+                                : p.onSurface,
+                          ),
+                        ),
+                        selected: settings.networkSimulationMode == mode,
+                        selectedColor: p.primary,
+                        backgroundColor: p.surfaceContainerLow,
+                        side: BorderSide(
+                          color: settings.networkSimulationMode == mode
+                              ? p.primary
+                              : p.outlineVariant,
+                        ),
+                        onSelected: (_) => settingsController.update(
+                          (c) => c.copyWith(networkSimulationMode: mode),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          _divider(dividerColor),
+
           // DEVICE STUDIO
           _sectionHeader(p, s.deviceStudio),
           _actionRow(
             p,
             title: s.deviceStudio,
-            subtitle: 'Logs (Logcat), Live Profiler & Memory Leaks tracker',
+            subtitle: 'Logcat, Profiler, Leaks, Widget Rebuilds & Tools',
             trailingLabel: 'Open',
             trailingColor: p.primary,
             onTap: () => AppTraceDeviceStudioScreen.open(context, p),

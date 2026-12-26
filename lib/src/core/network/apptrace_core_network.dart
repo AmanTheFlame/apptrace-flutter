@@ -4,3 +4,5 @@ library;
 export 'apptrace_dio_interceptor.dart';
 export 'apptrace_http_client.dart';
 export 'apptrace_http_overrides.dart';
+export 'curl_parser.dart';
+export 'network_replay_client.dart';

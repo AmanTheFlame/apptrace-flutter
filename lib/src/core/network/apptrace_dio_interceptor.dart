@@ -87,6 +87,58 @@ class AppTraceDioInterceptor extends Interceptor {
       return;
     }
 
+    final simMode = _trace.settingsRepository.current.networkSimulationMode;
+    if (simMode != NetworkSimulationMode.none && _trace.config.enabled) {
+      if (simMode.latencyMs > 0) {
+        await Future<void>.delayed(Duration(milliseconds: simMode.latencyMs));
+      }
+      if (simMode.failOffline) {
+        if (id != null) {
+          _trace.store.updateById(
+            id,
+            (current) => current.copyWith(
+              responseTime: DateTime.now(),
+              error: 'Simulated offline mode',
+            ),
+          );
+        }
+        handler.reject(
+          DioException.connectionError(
+            requestOptions: options,
+            reason: 'Simulated offline mode',
+          ),
+        );
+        return;
+      }
+      final failCode = simMode.failStatusCode;
+      if (failCode != null) {
+        final simBody = '{"error":"Simulated HTTP $failCode by AppTrace"}';
+        final simHeaders = Headers()..set('content-type', 'application/json');
+        final simResponse = Response<dynamic>(
+          requestOptions: options,
+          data: _tryDecodeJson(simBody),
+          statusCode: failCode,
+          statusMessage: 'SIMULATED',
+          headers: simHeaders,
+        );
+        if (id != null) {
+          _trace.store.updateById(
+            id,
+            (current) => current.copyWith(
+              statusCode: failCode,
+              statusMessage: 'SIMULATED',
+              responseTime: DateTime.now(),
+              responseHeaders: const {'content-type': 'application/json'},
+              responseBody: simBody,
+              responseSize: utf8.encode(simBody).length,
+            ),
+          );
+        }
+        handler.resolve(simResponse);
+        return;
+      }
+    }
+
     handler.next(options);
   }
 
