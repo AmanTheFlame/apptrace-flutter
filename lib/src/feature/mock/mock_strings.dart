@@ -58,6 +58,9 @@ class MockStrings {
   final String removeHeader;
   final String copyBody;
   final String addRuleTooltip;
+  final String pauseAllTooltip;
+  final String resumeAllTooltip;
+  final String composerPathHint;
   final String backTooltip;
   final String saveTooltip;
   final String deleteTooltip;
@@ -116,6 +119,9 @@ class MockStrings {
     required this.removeHeader,
     required this.copyBody,
     required this.addRuleTooltip,
+    required this.pauseAllTooltip,
+    required this.resumeAllTooltip,
+    required this.composerPathHint,
     required this.backTooltip,
     required this.saveTooltip,
     required this.deleteTooltip,
@@ -179,6 +185,9 @@ class MockStrings {
     removeHeader: 'Remove header',
     copyBody: 'Copy body',
     addRuleTooltip: 'New rule',
+    pauseAllTooltip: 'Pause all mocks',
+    resumeAllTooltip: 'Resume all mocks',
+    composerPathHint: 'POST /api/v1/...',
     backTooltip: 'Back to API mocks',
     saveTooltip: 'Save',
     deleteTooltip: 'Delete',
@@ -251,6 +260,9 @@ class MockStrings {
     removeHeader: 'হেডার সরান',
     copyBody: 'বডি কপি করুন',
     addRuleTooltip: 'নতুন রুল',
+    pauseAllTooltip: 'সব মক বিরতি দিন',
+    resumeAllTooltip: 'সব মক চালু করুন',
+    composerPathHint: 'POST /api/v1/...',
     backTooltip: 'API মকে ফিরে যান',
     saveTooltip: 'সেভ করুন',
     deleteTooltip: 'ডিলিট করুন',

@@ -7,20 +7,21 @@ import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 class DbInfoStrip extends StatelessWidget {
   final AppTracePalette palette;
   final String title;
-  final String subtitle;
+  final String? subtitle;
   final String badge;
 
   const DbInfoStrip({
     super.key,
     required this.palette,
     required this.title,
-    required this.subtitle,
+    this.subtitle,
     required this.badge,
   });
 
   @override
   Widget build(BuildContext context) {
     final p = palette;
+    final subtitleText = subtitle;
     return ColoredBox(
       color: p.surfaceContainerLow,
       child: Padding(
@@ -35,12 +36,13 @@ class DbInfoStrip extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title, style: AppTraceTokens.monoMd(p.onSurface)),
-                  Text(
-                    subtitle,
-                    style: AppTraceTokens.bodySm(p.onSurfaceVariant).copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                  if (subtitleText != null)
+                    Text(
+                      subtitleText,
+                      style: AppTraceTokens.bodySm(p.onSurfaceVariant).copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),

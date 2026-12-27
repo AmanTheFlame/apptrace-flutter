@@ -14,6 +14,7 @@ class SettingsSwitchRow extends StatelessWidget {
   final ValueChanged<bool> onChanged;
   final String? statusLabel;
   final Color? statusColor;
+  final Widget? footer;
 
   const SettingsSwitchRow({
     super.key,
@@ -25,6 +26,7 @@ class SettingsSwitchRow extends StatelessWidget {
     this.monospaceSubtitle = false,
     this.statusLabel,
     this.statusColor,
+    this.footer,
   });
 
   @override
@@ -36,6 +38,7 @@ class SettingsSwitchRow extends StatelessWidget {
       title: title,
       subtitle: subtitle,
       monospaceSubtitle: monospaceSubtitle,
+      footer: footer,
       badge: status == null
           ? null
           : Text(

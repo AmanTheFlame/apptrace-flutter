@@ -37,7 +37,7 @@ class NetworkRequestTab extends ConsumerWidget {
           )
         else
           DetailHeadersPanel(
-            title: s.requestHeaders,
+            title: s.headersOnly,
             headers: log.requestHeaders,
             searchQuery: searchQuery,
             palette: palette,
@@ -54,10 +54,11 @@ class NetworkRequestTab extends ConsumerWidget {
         else
           DetailBodyBlock(
             title: s.bodyWithSize(
-              s.requestBody,
+              s.bodyLabel,
               AppTraceFormat.bytes(body.length),
             ),
             body: body,
+            copyLabel: s.copyJson,
             searchQuery: searchQuery,
             palette: palette,
             strings: s,

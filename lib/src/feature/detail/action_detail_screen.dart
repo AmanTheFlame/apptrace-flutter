@@ -7,29 +7,28 @@ import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 import 'package:apptrace_flutter/src/data/apptrace_data.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 import 'package:apptrace_flutter/src/feature/detail/detail_strings.dart';
+import 'package:apptrace_flutter/src/feature/detail/detail_text_helpers.dart';
 import 'package:apptrace_flutter/src/feature/detail/event_detail_scaffold.dart';
 import 'package:apptrace_flutter/src/feature/detail/event_stack_tab.dart';
 import 'package:apptrace_flutter/src/feature/detail/event_summary_tab.dart';
 import 'package:apptrace_flutter/src/feature/detail/event_threads_tab.dart';
-import 'package:apptrace_flutter/src/feature/detail/logic/network_mock_logic.dart';
 import 'package:apptrace_flutter/src/feature/detail/logic/detail_json_helpers.dart';
 import 'package:apptrace_flutter/src/feature/detail/mvi/detail_tab_memory_notifier.dart';
 import 'package:apptrace_flutter/src/feature/detail/mvi/event_detail_notifier.dart';
 import 'package:apptrace_flutter/src/feature/detail/mvi/network_detail_notifier.dart';
 import 'package:apptrace_flutter/src/feature/detail/network_mock_tab.dart';
 import 'package:apptrace_flutter/src/feature/detail/network_overview_tab.dart';
-import 'package:apptrace_flutter/src/feature/detail/network_replay_tab.dart';
 import 'package:apptrace_flutter/src/feature/detail/network_request_tab.dart';
 import 'package:apptrace_flutter/src/feature/detail/network_response_tab.dart';
 import 'package:apptrace_flutter/src/feature/detail/network_search_bar.dart';
 
-enum _NetworkTab { overview, request, response, mock, replay }
+enum _NetworkTab { overview, request, response, mock }
 
 enum _EventTab { summary, stack, threads }
 
 /// Detail screen for a captured HTTP transaction or a crash, ANR, or custom event.
 ///
-/// Network tabs: Overview, Request, Response, Mock, Replay.
+/// Network tabs: Overview, Request, Response, Mock.
 /// Event tabs: Summary, plus Stack when a stack trace exists or the event is a crash/ANR.
 class AppTraceActionDetailScreen extends ConsumerStatefulWidget {
   final NetworkLog? networkLog;
@@ -172,19 +171,6 @@ class _AppTraceActionDetailScreenState
     notifier.toggleSearch();
   }
 
-  void _copyCurl(NetworkLog log) {
-    Clipboard.setData(ClipboardData(text: log.toCurl()));
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(_s.copiedToClipboard(_s.curlCommandLabel)),
-          duration: const Duration(seconds: 2),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-  }
-
   Future<void> _openShareSheet() async {
     final networkNotifier = ref.read(networkDetailProvider.notifier);
     final eventNotifier = ref.read(eventDetailProvider.notifier);
@@ -220,10 +206,8 @@ class _AppTraceActionDetailScreenState
       return _buildEventScreen(_event!, p, s);
     }
     final headerTitle = '${log.method} ${log.path}';
-    final headerSubtitle =
-        '${log.host.isNotEmpty ? '${log.host} · ' : ''}${AppTraceFormat.time(log.requestTime)}';
 
-    final tabItems = _networkTabItems(log, s);
+    final tabItems = _networkTabItems(s);
 
     final networkState = ref.watch(networkDetailProvider);
     final showSearch = networkState.showSearch;
@@ -236,7 +220,6 @@ class _AppTraceActionDetailScreenState
       child: CommonScaffold(
         palette: p,
         title: headerTitle,
-        subtitle: headerSubtitle,
         strings: widget.strings,
         onBack: () => Navigator.of(context).pop(),
         actions: [
@@ -248,16 +231,16 @@ class _AppTraceActionDetailScreenState
             onPressed: _toggleSearch,
           ),
           AppTraceHeaderIconButton(
-            icon: Icons.terminal,
-            tooltip: s.copyCurl,
-            palette: p,
-            onPressed: () => _copyCurl(log),
-          ),
-          AppTraceHeaderIconButton(
             icon: Icons.ios_share,
             tooltip: s.shareDetail,
             palette: p,
             onPressed: _openShareSheet,
+          ),
+          AppTraceHeaderIconButton(
+            icon: Icons.bookmark_add_outlined,
+            tooltip: s.createMockForEndpoint,
+            palette: p,
+            onPressed: () => _createMockFromResponse(log),
           ),
         ],
         headerBottomContent: Column(
@@ -301,7 +284,7 @@ class _AppTraceActionDetailScreenState
       palette: p,
       child: EventDetailScaffold(
         palette: p,
-        title: event.title,
+        title: eventHeaderTitle(event),
         backTooltip: _s.actionBack,
         onBack: () => Navigator.of(context).pop(),
         copyTooltip: s.copyStackTrace,
@@ -337,14 +320,12 @@ class _AppTraceActionDetailScreenState
   }
 
 
-  List<CommonTabItem> _networkTabItems(NetworkLog log, DetailStrings s) {
-    final mockCount = mocksForEndpoint(log, _currentRules()).length;
+  List<CommonTabItem> _networkTabItems(DetailStrings s) {
     return [
       CommonTabItem(label: s.tabOverview),
       CommonTabItem(label: s.tabRequest),
       CommonTabItem(label: s.tabResponse),
-      CommonTabItem(label: s.tabMock, count: mockCount),
-      CommonTabItem(label: s.tabReplay),
+      CommonTabItem(label: s.tabMock),
     ];
   }
 
@@ -371,8 +352,6 @@ class _AppTraceActionDetailScreenState
           draft: draft,
           palette: p,
         );
-      case _NetworkTab.replay:
-        return NetworkReplayTab(log: log, palette: p);
     }
   }
 
@@ -386,7 +365,7 @@ class _AppTraceActionDetailScreenState
       case _EventTab.stack:
         return EventStackTab(stackTrace: event.stackTrace, palette: p);
       case _EventTab.threads:
-        return EventThreadsTab(palette: p);
+        return EventThreadsTab(event: event, palette: p);
     }
   }
 }

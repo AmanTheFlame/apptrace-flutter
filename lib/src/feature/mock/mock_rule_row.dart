@@ -65,10 +65,8 @@ class MockRuleRow extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      rule.method.toUpperCase(),
+                      '${rule.method.toUpperCase()} ${rule.pathPattern.trim()}',
                       style: AppTraceTokens.titleMd(p.onSurface),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2),
                     Text(

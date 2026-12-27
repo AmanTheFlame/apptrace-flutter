@@ -11,6 +11,7 @@ class SettingsRow extends StatelessWidget {
   final bool monospaceSubtitle;
   final Widget? badge;
   final Widget? trailing;
+  final Widget? footer;
 
   const SettingsRow({
     super.key,
@@ -20,12 +21,14 @@ class SettingsRow extends StatelessWidget {
     this.monospaceSubtitle = false,
     this.badge,
     this.trailing,
+    this.footer,
   });
 
   @override
   Widget build(BuildContext context) {
     final p = palette;
     final subtitleText = subtitle;
+    final footerWidget = footer;
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppTraceTokens.gutterLg,
@@ -58,6 +61,10 @@ class SettingsRow extends StatelessWidget {
                         ? AppTraceTokens.monoSm(p.onSurfaceVariant)
                         : AppTraceTokens.bodySm(p.onSurfaceVariant),
                   ),
+                if (footerWidget != null) ...[
+                  const SizedBox(height: AppTraceTokens.gutterXs),
+                  footerWidget,
+                ],
               ],
             ),
           ),

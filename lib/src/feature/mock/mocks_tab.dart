@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'mock_conflict_flow.dart';
 import 'mock_endpoint_grouping.dart';
 import 'mock_list_toolbar.dart';
+import 'mock_quick_composer.dart';
 import 'mock_rule_editor_screen.dart';
 import 'mock_rule_group_card.dart';
 import 'mock_rule_row.dart';
@@ -87,6 +88,20 @@ class AppTraceMocksTab extends ConsumerWidget {
         ? s.activeSummary(activeCount, rules.length)
         : s.ruleCount(rules.length);
 
+    void pauseAll() {
+      final controller = ref.read(mockRulesControllerProvider);
+      if (activeCount > 0) {
+        for (final rule in rules.where((rule) => rule.enabled)) {
+          controller.upsert(rule.copyWith(enabled: false));
+        }
+        return;
+      }
+      // Re-enable only the first rule per endpoint to keep one active mock per path.
+      for (final group in groups.values) {
+        controller.upsert(group.first.copyWith(enabled: true));
+      }
+    }
+
     return PopScope(
       canPop: !isSelecting,
       onPopInvokedWithResult: (didPop, _) {
@@ -106,13 +121,24 @@ class AppTraceMocksTab extends ConsumerWidget {
                 onToggleSelectAll: () => tab.toggleSelectAll(allIds),
                 onDeleteClick: deleteSelected,
               )
-            else
+            else ...[
               MockListToolbar(
                 title: summaryTitle,
                 addTooltip: s.addRuleTooltip,
+                pauseTooltip: activeCount > 0
+                    ? s.pauseAllTooltip
+                    : s.resumeAllTooltip,
                 palette: p,
-                onAdd: () => openMockRuleEditor(context, palette: p),
+                onAdd: () => tab.setComposerOpen(!tabState.composerOpen),
+                onPauseAll: pauseAll,
               ),
+              if (tabState.composerOpen)
+                MockQuickComposer(
+                  palette: p,
+                  cancelLabel: strings.actionCancel,
+                  onClose: () => tab.setComposerOpen(false),
+                ),
+            ],
             if (groups.isEmpty)
               CommonEmptyState(
                 icon: Icons.science_rounded,

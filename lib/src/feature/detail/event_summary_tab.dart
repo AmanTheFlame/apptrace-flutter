@@ -5,10 +5,13 @@ import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 import 'package:apptrace_flutter/src/data/apptrace_data.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 import 'package:apptrace_flutter/src/feature/detail/detail_strings.dart';
+import 'package:apptrace_flutter/src/feature/detail/detail_text_helpers.dart';
 import 'package:apptrace_flutter/src/feature/detail/event_summary_row.dart';
 import 'package:apptrace_flutter/src/feature/detail/event_mono_block.dart';
 import 'package:apptrace_flutter/src/feature/detail/logic/event_properties_parser.dart';
 import 'package:apptrace_flutter/src/feature/detail/logic/event_stack_frames.dart';
+
+const String _missing = '—';
 
 /// Summary tab for crash, ANR, and custom event traces.
 class EventSummaryTab extends ConsumerWidget {
@@ -37,7 +40,7 @@ class EventSummaryTab extends ConsumerWidget {
     final properties = parseEventProperties(event.formattedDetails);
     final frames = topAppStackFrames(event.stackTrace);
     final blocked = event.blockedMs;
-    final timestamp = AppTraceFormat.time(event.timestamp);
+    final timestamp = formatMockupTimestamp(event.timestamp);
     final typeColor = _isCrashOrAnr ? p.error : p.onSurface;
     final detailText = AppTraceTokens.bodyMd(p.onSurfaceVariant);
 
@@ -84,11 +87,20 @@ class EventSummaryTab extends ConsumerWidget {
                 const SizedBox(height: AppTraceTokens.gutterSm),
                 EventSummaryRow(
                   label: s.blockedForLabel,
-                  value: '${_groupDigits(blocked)} ms',
+                  value: '${groupDigits(blocked)} ms',
                   palette: p,
                   valueStyle: detailText,
                   topPadding: AppTraceTokens.gutterSm,
                 ),
+                if (event.type == TraceEventType.anr) ...[
+                  const SizedBox(height: AppTraceTokens.gutterSm),
+                  EventSummaryRow(
+                    label: s.droppedFramesLabel,
+                    value: _missing,
+                    palette: p,
+                    valueStyle: detailText,
+                  ),
+                ],
               ],
               const SizedBox(height: AppTraceTokens.gutterSm),
               EventSummaryRow(
@@ -97,6 +109,29 @@ class EventSummaryTab extends ConsumerWidget {
                 palette: p,
                 valueStyle: detailText,
               ),
+              if (_isCrashOrAnr) ...[
+                const SizedBox(height: AppTraceTokens.gutterSm),
+                EventSummaryRow(
+                  label: s.appVersionLabel,
+                  value: _missing,
+                  palette: p,
+                  valueStyle: detailText,
+                ),
+                const SizedBox(height: AppTraceTokens.gutterSm),
+                EventSummaryRow(
+                  label: s.deviceOsLabel,
+                  value: _missing,
+                  palette: p,
+                  valueStyle: detailText,
+                ),
+                const SizedBox(height: AppTraceTokens.gutterSm),
+                EventSummaryRow(
+                  label: s.memoryLabel,
+                  value: _missing,
+                  palette: p,
+                  valueStyle: detailText,
+                ),
+              ],
             ],
           ),
           if (properties.isNotEmpty)
@@ -169,15 +204,5 @@ class _SummarySection extends StatelessWidget {
       ),
     );
   }
-}
-
-String _groupDigits(int value) {
-  final digits = value.abs().toString();
-  final buffer = StringBuffer(value < 0 ? '-' : '');
-  for (var i = 0; i < digits.length; i++) {
-    if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(',');
-    buffer.write(digits[i]);
-  }
-  return buffer.toString();
 }
 

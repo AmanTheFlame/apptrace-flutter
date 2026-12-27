@@ -22,6 +22,7 @@ class SharedPrefsSettingsRepository implements SettingsRepository {
     _Keys.bubbleViewMode,
     _Keys.biometricLockEnabled,
     _Keys.biometricGraceSeconds,
+    _Keys.blockScreenshots,
     _Keys.anrThresholdMinutes,
     _Keys.logRetentionMinutes,
     _Keys.persistentNotificationEnabled,
@@ -123,6 +124,8 @@ class SharedPrefsSettingsRepository implements SettingsRepository {
           prefs.getBool(_Keys.biometricLockEnabled) ?? d.biometricLockEnabled,
       biometricGraceSeconds: prefs.getInt(_Keys.biometricGraceSeconds) ??
           d.biometricGraceSeconds,
+      blockScreenshots:
+          prefs.getBool(_Keys.blockScreenshots) ?? d.blockScreenshots,
       anrThresholdMinutes: anrMinutes == null
           ? d.anrThresholdMinutes
           : (anrMinutes < 1 ? 1 : anrMinutes),
@@ -174,6 +177,7 @@ class SharedPrefsSettingsRepository implements SettingsRepository {
       ..setString(_Keys.bubbleDockPosition, s.bubbleDockPosition.name)
       ..setBool(_Keys.biometricLockEnabled, s.biometricLockEnabled)
       ..setInt(_Keys.biometricGraceSeconds, s.biometricGraceSeconds)
+      ..setBool(_Keys.blockScreenshots, s.blockScreenshots)
       ..setInt(_Keys.anrThresholdMinutes, s.anrThresholdMinutes)
       ..setInt(_Keys.logRetentionMinutes, s.logRetentionMinutes)
       ..setBool(_Keys.groupHttp, s.groupHttpItemsEnabled)
@@ -200,6 +204,7 @@ abstract final class _Keys {
   static const bubbleViewMode = 'bubble_view_mode';
   static const biometricLockEnabled = 'biometric_lock_enabled';
   static const biometricGraceSeconds = 'biometric_grace_seconds';
+  static const blockScreenshots = 'block_screenshots';
   static const anrThresholdMinutes = 'anr_threshold_minutes';
   static const logRetentionMinutes = 'log_retention_minutes';
   static const persistentNotificationEnabled = 'persistent_notification_enabled';

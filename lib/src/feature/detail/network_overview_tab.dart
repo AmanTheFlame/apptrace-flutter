@@ -54,7 +54,12 @@ class NetworkOverviewTab extends ConsumerWidget {
                 palette: p,
               ),
               DetailDefinitionRow(
-                label: s.statusCode,
+                label: s.statusLabel,
+                value: log.responseTime != null ? s.statusComplete : s.pending,
+                palette: p,
+              ),
+              DetailDefinitionRow(
+                label: s.responseLabel,
                 value: log.statusCode?.toString() ?? na,
                 palette: p,
               ),

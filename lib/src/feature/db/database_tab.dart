@@ -10,6 +10,7 @@ import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 import 'database_notifier.dart';
 import 'db_info_strip.dart';
 import 'db_mode_tab_bar.dart';
+import 'db_pref_key_row.dart';
 import 'db_strings.dart';
 import 'db_table_detail_screen.dart';
 import 'db_table_logic.dart';
@@ -118,6 +119,11 @@ class _AppTraceDatabaseTabState extends ConsumerState<AppTraceDatabaseTab> {
     });
 
     final visible = state.preferenceTab ? prefs : locals;
+    final prefEntries = [
+      for (final table in prefs)
+        for (final row in table.rows)
+          if (row['key'] != null) (table, row),
+    ];
     final rowCount = visible.fold<int>(0, (sum, t) => sum + t.rowCount);
     final s = DbStrings.of(widget.strings.language);
 
@@ -136,9 +142,13 @@ class _AppTraceDatabaseTabState extends ConsumerState<AppTraceDatabaseTab> {
           DbInfoStrip(
             palette: p,
             title: state.preferenceTab
-                ? s.preferenceStoreTitle
+                ? (prefs.length == 1
+                      ? prefs.first.name
+                      : s.preferenceStoreTitle)
                 : s.localDatabaseTitle,
-            subtitle: s.tablesAndRows(visible.length, rowCount),
+            subtitle: state.preferenceTab
+                ? null
+                : s.tablesAndRows(visible.length, rowCount),
             badge: state.preferenceTab ? s.prefsBadge : s.sqliteBadge,
           ),
           Divider(height: 1, color: _dividerColor(p)),
@@ -148,7 +158,10 @@ class _AppTraceDatabaseTabState extends ConsumerState<AppTraceDatabaseTab> {
               onRefresh: () async => ref.invalidate(localDbTablesProvider),
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  if (visible.isEmpty) {
+                  final isEmpty = state.preferenceTab
+                      ? prefEntries.isEmpty
+                      : visible.isEmpty;
+                  if (isEmpty) {
                     return ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
                       children: [
@@ -161,16 +174,31 @@ class _AppTraceDatabaseTabState extends ConsumerState<AppTraceDatabaseTab> {
                   }
                   return ListView.separated(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    itemCount: visible.length,
+                    itemCount: state.preferenceTab
+                        ? prefEntries.length
+                        : visible.length,
                     separatorBuilder: (_, _) =>
                         Divider(height: 1, color: _dividerColor(p)),
-                    itemBuilder: (context, index) => DbTableRow(
-                      palette: p,
-                      table: visible[index],
-                      rowsLabel: s.rowsCount(visible[index].rowCount),
-                      onTap: () =>
-                          _openTable(visible[index], state.preferenceTab),
-                    ),
+                    itemBuilder: (context, index) {
+                      if (state.preferenceTab) {
+                        final (table, row) = prefEntries[index];
+                        return DbPrefKeyRow(
+                          palette: p,
+                          prefKey: '${row['key']}',
+                          value: displayValue(
+                            row['value'],
+                            masked: isMasked(table, state.revealedTables),
+                          ),
+                          onTap: () => _openTable(table, true),
+                        );
+                      }
+                      return DbTableRow(
+                        palette: p,
+                        table: visible[index],
+                        rowsLabel: s.rowsCount(visible[index].rowCount),
+                        onTap: () => _openTable(visible[index], false),
+                      );
+                    },
                   );
                 },
               ),

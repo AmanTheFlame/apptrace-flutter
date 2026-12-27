@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 import 'package:apptrace_flutter/src/data/apptrace_data.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
+import 'package:apptrace_flutter/src/feature/detail/detail_body_block.dart';
 import 'package:apptrace_flutter/src/feature/detail/detail_headers_panel.dart';
 import 'package:apptrace_flutter/src/feature/detail/detail_strings.dart';
 
@@ -55,11 +56,17 @@ class NetworkResponseTab extends ConsumerWidget {
             palette: palette,
           )
         else
-          AppTracePayloadBodyCard(
-            title: s.responseBody,
-            rawBody: body,
+          DetailBodyBlock(
+            title: s.bodyWithSize(
+              s.bodyLabel,
+              AppTraceFormat.bytes(body.length),
+            ),
+            body: body,
+            copyLabel: s.copyAll,
             searchQuery: searchQuery,
             palette: palette,
+            strings: s,
+            paginate: true,
           ),
         const SizedBox(height: AppTraceTokens.gutterMd),
         CommonButton(

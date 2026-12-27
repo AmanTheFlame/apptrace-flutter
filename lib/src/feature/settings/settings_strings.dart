@@ -25,6 +25,7 @@ class SettingsStrings {
   final String bubbleNeedsPermissions;
   final String bubbleNeedsNotification;
   final String bubbleNeedsOverlay;
+  final String grantOverlayPermission;
   final String bubbleHeight;
   final String bubbleNote;
   final String autoCloseBubble;
@@ -41,6 +42,9 @@ class SettingsStrings {
   final String biometricSubtitle;
   final String unlockGracePeriod;
   final String unlockGraceSubtitle;
+  final String viewLockScreen;
+  final String blockScreenshotsTitle;
+  final String blockScreenshotsSubtitle;
 
   final String capturePrivacySection;
   final String anrThresholdTitle;
@@ -107,6 +111,7 @@ class SettingsStrings {
     required this.bubbleNeedsPermissions,
     required this.bubbleNeedsNotification,
     required this.bubbleNeedsOverlay,
+    required this.grantOverlayPermission,
     required this.bubbleHeight,
     required this.bubbleNote,
     required this.autoCloseBubble,
@@ -121,6 +126,9 @@ class SettingsStrings {
     required this.biometricSubtitle,
     required this.unlockGracePeriod,
     required this.unlockGraceSubtitle,
+    required this.viewLockScreen,
+    required this.blockScreenshotsTitle,
+    required this.blockScreenshotsSubtitle,
     required this.capturePrivacySection,
     required this.anrThresholdTitle,
     required this.anrThresholdSubtitle,
@@ -184,6 +192,7 @@ class SettingsStrings {
     bubbleNeedsPermissions: 'NEEDS PERMISSIONS',
     bubbleNeedsNotification: 'NEEDS NOTIFICATION',
     bubbleNeedsOverlay: 'NEEDS OVERLAY',
+    grantOverlayPermission: 'Grant overlay permission',
     bubbleHeight: 'Bubble Height',
     bubbleNote:
         'Uses Android 11+ Bubbles (enable Bubbles under Notifications → Manage). '
@@ -200,6 +209,9 @@ class SettingsStrings {
     biometricSubtitle: 'Require BiometricPrompt to open AppTrace',
     unlockGracePeriod: 'Re-lock Time Delay',
     unlockGraceSubtitle: 'Grace period after leaving AppTrace',
+    viewLockScreen: 'View lock screen & prompt',
+    blockScreenshotsTitle: 'Block Screenshots',
+    blockScreenshotsSubtitle: 'Enable FLAG_SECURE on inspector screens',
     capturePrivacySection: 'Capture & Privacy',
     anrThresholdTitle: 'ANR Watchdog Threshold',
     anrThresholdSubtitle: 'Capture main thread stalls longer than',
@@ -268,6 +280,7 @@ class SettingsStrings {
     bubbleNeedsPermissions: 'পারমিশন প্রয়োজন',
     bubbleNeedsNotification: 'নোটিফিকেশন পারমিশন প্রয়োজন',
     bubbleNeedsOverlay: 'ওভারলে পারমিশন প্রয়োজন',
+    grantOverlayPermission: 'ওভারলে পারমিশন দিন',
     bubbleHeight: 'বাবলের উচ্চতা',
     bubbleNote:
         'Android 11+ বাবল ব্যবহার করে (Notifications → Manage থেকে বাবল চালু করুন)। '
@@ -284,6 +297,9 @@ class SettingsStrings {
     biometricSubtitle: 'AppTrace খুলতে BiometricPrompt প্রয়োজন',
     unlockGracePeriod: 'পুনরায় লক হওয়ার বিলম্ব',
     unlockGraceSubtitle: 'AppTrace ছাড়ার পর গ্রেস পিরিয়ড',
+    viewLockScreen: 'লক স্ক্রিন ও প্রম্পট দেখুন',
+    blockScreenshotsTitle: 'স্ক্রিনশট ব্লক করুন',
+    blockScreenshotsSubtitle: 'ইনস্পেক্টর স্ক্রিনে FLAG_SECURE চালু করুন',
     capturePrivacySection: 'ক্যাপচার ও প্রাইভেসি',
     anrThresholdTitle: 'ANR ওয়াচডগ থ্রেশহোল্ড',
     anrThresholdSubtitle:
@@ -352,6 +368,17 @@ class SettingsStrings {
       return _isBangla ? '${n ~/ 60}ঘ' : '${n ~/ 60} hr';
     }
     return _isBangla ? '$nমি' : '$n min';
+  }
+
+  /// Formats milliseconds with thousands separators, e.g. `180,000 ms`.
+  String milliseconds(int ms) {
+    final digits = ms.toString();
+    final buffer = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(',');
+      buffer.write(digits[i]);
+    }
+    return '$buffer ms';
   }
 
   String networkModeLabel(NetworkSimulationMode mode) => switch (mode) {

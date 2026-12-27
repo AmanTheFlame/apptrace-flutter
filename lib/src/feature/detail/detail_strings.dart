@@ -104,6 +104,18 @@ class DetailStrings {
   final String showLess;
   final String tapToExpand;
   final String copyJson;
+  final String copyAll;
+  final String loadNextTwenty;
+  final String headersOnly;
+  final String responseLabel;
+  final String statusLabel;
+  final String statusComplete;
+  final String appVersionLabel;
+  final String deviceOsLabel;
+  final String memoryLabel;
+  final String droppedFramesLabel;
+  final String threadStateBlocked;
+  final String otherThreadsNotCaptured;
 
   const DetailStrings._({
     required this.language,
@@ -190,6 +202,18 @@ class DetailStrings {
     required this.showLess,
     required this.tapToExpand,
     required this.copyJson,
+    required this.copyAll,
+    required this.loadNextTwenty,
+    required this.headersOnly,
+    required this.responseLabel,
+    required this.statusLabel,
+    required this.statusComplete,
+    required this.appVersionLabel,
+    required this.deviceOsLabel,
+    required this.memoryLabel,
+    required this.droppedFramesLabel,
+    required this.threadStateBlocked,
+    required this.otherThreadsNotCaptured,
   });
 
   static const english = DetailStrings._(
@@ -278,6 +302,18 @@ class DetailStrings {
     showLess: 'Collapse',
     tapToExpand: 'Tap to expand',
     copyJson: 'Copy JSON',
+    copyAll: 'Copy all',
+    loadNextTwenty: 'Load next 20',
+    headersOnly: 'Headers',
+    responseLabel: 'Response',
+    statusLabel: 'Status',
+    statusComplete: 'Complete',
+    appVersionLabel: 'App Version',
+    deviceOsLabel: 'Device / OS',
+    memoryLabel: 'Memory',
+    droppedFramesLabel: 'Dropped Frames',
+    threadStateBlocked: 'BLOCKED',
+    otherThreadsNotCaptured: 'Other threads were not captured for this event.',
   );
 
   static const bangla = DetailStrings._(
@@ -367,6 +403,18 @@ class DetailStrings {
     showLess: 'ছোট করুন',
     tapToExpand: 'বিস্তারিত দেখতে ট্যাপ করুন',
     copyJson: 'JSON কপি',
+    copyAll: 'সব কপি করুন',
+    loadNextTwenty: 'পরের ২০টি লোড করুন',
+    headersOnly: 'হেডার',
+    responseLabel: 'রেসপন্স',
+    statusLabel: 'স্ট্যাটাস',
+    statusComplete: 'সম্পন্ন',
+    appVersionLabel: 'অ্যাপ ভার্সন',
+    deviceOsLabel: 'ডিভাইস / OS',
+    memoryLabel: 'মেমোরি',
+    droppedFramesLabel: 'ড্রপড ফ্রেম',
+    threadStateBlocked: 'ব্লকড',
+    otherThreadsNotCaptured: 'এই ইভেন্টের জন্য অন্য থ্রেড ক্যাপচার হয়নি।',
   );
 
   /// Returns localized strings for [language].
@@ -403,6 +451,13 @@ class DetailStrings {
   String bodyWithSize(String label, String size) => '$label • $size JSON';
 
   String charCount(int count) => _isBangla ? '$count অক্ষর' : '$count chars';
+
+  String showingLines(int shown, int total) => _isBangla
+      ? '$total টির মধ্যে $shown লাইন দেখানো হচ্ছে'
+      : 'Showing $shown of $total lines';
+
+  String threadDumpHeader(String name) =>
+      _isBangla ? 'থ্রেড ডাম্প ($name):' : 'THREAD DUMP ($name):';
 
   String objectsSummary(String size, int count) =>
       _isBangla ? '$size • $count অবজেক্ট' : '$size • $count objects';

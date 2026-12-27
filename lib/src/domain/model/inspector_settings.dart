@@ -83,6 +83,7 @@ class AppTraceSettings {
   final BubbleDockPosition bubbleDockPosition;
   final bool biometricLockEnabled;
   final int biometricGraceSeconds;
+  final bool blockScreenshots;
   final int anrThresholdMinutes;
   final int logRetentionMinutes;
   final bool groupHttpItemsEnabled;
@@ -112,6 +113,7 @@ class AppTraceSettings {
     this.bubbleDockPosition = BubbleDockPosition.bottomRight,
     this.biometricLockEnabled = false,
     this.biometricGraceSeconds = 120,
+    this.blockScreenshots = false,
     this.anrThresholdMinutes = 3,
     this.logRetentionMinutes = 1440,
     this.groupHttpItemsEnabled = false,
@@ -150,6 +152,7 @@ class AppTraceSettings {
     BubbleDockPosition? bubbleDockPosition,
     bool? biometricLockEnabled,
     int? biometricGraceSeconds,
+    bool? blockScreenshots,
     int? anrThresholdMinutes,
     int? logRetentionMinutes,
     bool? groupHttpItemsEnabled,
@@ -186,6 +189,7 @@ class AppTraceSettings {
       biometricLockEnabled: biometricLockEnabled ?? this.biometricLockEnabled,
       biometricGraceSeconds:
           biometricGraceSeconds ?? this.biometricGraceSeconds,
+      blockScreenshots: blockScreenshots ?? this.blockScreenshots,
       anrThresholdMinutes: anrThresholdMs != null
           ? minutesFromMs(anrThresholdMs)
           : (anrThresholdMinutes ?? this.anrThresholdMinutes),

@@ -43,10 +43,12 @@ final mocksActionsProvider = Provider<MocksActions>((ref) {
 class MocksTabState {
   final Set<String> selectedIds;
   final Map<String, bool> expandedOverrides;
+  final bool composerOpen;
 
   const MocksTabState({
     this.selectedIds = const {},
     this.expandedOverrides = const {},
+    this.composerOpen = false,
   });
 
   bool get isSelecting => selectedIds.isNotEmpty;
@@ -54,10 +56,12 @@ class MocksTabState {
   MocksTabState copyWith({
     Set<String>? selectedIds,
     Map<String, bool>? expandedOverrides,
+    bool? composerOpen,
   }) {
     return MocksTabState(
       selectedIds: selectedIds ?? this.selectedIds,
       expandedOverrides: expandedOverrides ?? this.expandedOverrides,
+      composerOpen: composerOpen ?? this.composerOpen,
     );
   }
 }
@@ -93,6 +97,11 @@ class MocksTabNotifier extends Notifier<MocksTabState> {
     final pruned = state.selectedIds.intersection(validIds);
     if (pruned.length == state.selectedIds.length) return;
     state = state.copyWith(selectedIds: pruned);
+  }
+
+  void setComposerOpen(bool open) {
+    if (state.composerOpen == open) return;
+    state = state.copyWith(composerOpen: open);
   }
 
   void setExpanded(String endpointKey, bool expanded) {

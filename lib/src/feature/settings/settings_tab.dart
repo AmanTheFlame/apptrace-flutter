@@ -6,12 +6,14 @@ import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 import 'package:apptrace_flutter/src/data/apptrace_data.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 import 'package:apptrace_flutter/src/feature/devtools/apptrace_feature_devtools.dart';
+import 'package:apptrace_flutter/src/feature/lock/apptrace_feature_lock.dart';
 
 import 'settings_bubble_notifier.dart';
 import 'settings_chip_row.dart';
 import 'settings_choice_block.dart';
 import 'settings_device_studio_row.dart';
 import 'settings_grouping_card.dart';
+import 'settings_link.dart';
 import 'settings_permission_sheet.dart';
 import 'settings_row.dart';
 import 'settings_section.dart';
@@ -214,6 +216,19 @@ class AppTraceSettingsTab extends ConsumerWidget {
                   hasOverlayPermission: bubble.overlayGranted,
                   updateSettings: update,
                 ),
+                footer: bubble.overlayGranted
+                    ? null
+                    : SettingsLink(
+                        palette: p,
+                        label: s.grantOverlayPermission,
+                        onTap: () => _showPermissionSheet(
+                          context,
+                          title: s.bubbleTitle,
+                          dismissLabel: s.dismiss,
+                          onDismiss:
+                              bubbleController.dismissOverlayPermissionSheet,
+                        ),
+                      ),
               ),
               if (settings.floatingBubbleEnabled) ...[
                 SettingsChoiceBlock(
@@ -266,6 +281,15 @@ class AppTraceSettingsTab extends ConsumerWidget {
                 value: settings.biometricLockEnabled,
                 onChanged: (v) =>
                     update((c) => c.copyWith(biometricLockEnabled: v)),
+                footer: SettingsLink(
+                  palette: p,
+                  label: s.viewLockScreen,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const BiometricLockScreen(),
+                    ),
+                  ),
+                ),
               ),
               if (settings.biometricLockEnabled)
                 SettingsChoiceBlock(
@@ -283,6 +307,14 @@ class AppTraceSettingsTab extends ConsumerWidget {
                     ),
                   ),
                 ),
+              SettingsSwitchRow(
+                palette: p,
+                title: s.blockScreenshotsTitle,
+                subtitle: s.blockScreenshotsSubtitle,
+                value: settings.blockScreenshots,
+                onChanged: (v) =>
+                    update((c) => c.copyWith(blockScreenshots: v)),
+              ),
             ],
           ),
 
@@ -294,7 +326,7 @@ class AppTraceSettingsTab extends ConsumerWidget {
                 palette: p,
                 title: s.anrThresholdTitle,
                 subtitle: s.anrThresholdSubtitle,
-                valueLabel: s.durationMinutes(settings.anrThresholdMinutes),
+                valueLabel: s.milliseconds(settings.anrThresholdMs),
                 child: SettingsChipRow<int>(
                   palette: p,
                   options: _anrOptions(s),
@@ -318,14 +350,11 @@ class AppTraceSettingsTab extends ConsumerWidget {
                       update((c) => c.copyWith(logRetentionMinutes: minutes)),
                 ),
               ),
-              SettingsSwitchRow(
+              SettingsRow(
                 palette: p,
                 title: s.redactHeadersTitle,
                 subtitle: redactHeaders,
                 monospaceSubtitle: true,
-                value: settings.redactSensitiveHeaders,
-                onChanged: (v) =>
-                    update((c) => c.copyWith(redactSensitiveHeaders: v)),
               ),
               SettingsSwitchRow(
                 palette: p,

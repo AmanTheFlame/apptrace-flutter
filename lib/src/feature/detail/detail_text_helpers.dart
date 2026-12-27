@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
+import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 import 'package:apptrace_flutter/src/feature/detail/logic/detail_json_helpers.dart';
 
 /// Copies [text] to the clipboard and shows the localized copied toast.
@@ -76,4 +77,43 @@ TextSpan buildHighlightedSpan(
     spans.add(TextSpan(text: text.substring(cursor)));
   }
   return TextSpan(style: style, children: spans);
+}
+
+/// Formats [value] with thousands separators, e.g. 5140 -> 5,140.
+String groupDigits(int value) {
+  final digits = value.abs().toString();
+  final buffer = StringBuffer(value < 0 ? '-' : '');
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(',');
+    buffer.write(digits[i]);
+  }
+  return buffer.toString();
+}
+
+/// Header title for ANR events, e.g. "ANR • Main Thread Blocked (5,140 ms)".
+String eventHeaderTitle(TraceEvent event) {
+  if (event.type != TraceEventType.anr) return event.title;
+  final grouped = event.title.replaceFirstMapped(
+    RegExp(r'\((\d+) ms\)'),
+    (m) => '(${groupDigits(int.parse(m.group(1)!))} ms)',
+  );
+  return 'ANR • $grouped';
+}
+
+/// Timestamp as shown in the mockups, e.g. "Wed Dec 23 07:01:12 GMT+06:00 2026".
+String formatMockupTimestamp(DateTime time) {
+  const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  String two(int v) => v.toString().padLeft(2, '0');
+  final t = time.toLocal();
+  final offset = t.timeZoneOffset;
+  final offsetMinutes = offset.inMinutes.abs();
+  final sign = offset.isNegative ? '-' : '+';
+  final hms = '${two(t.hour)}:${two(t.minute)}:${two(t.second)}';
+  return '${weekdays[t.weekday - 1]} ${months[t.month - 1]} ${two(t.day)} '
+      '$hms GMT$sign${two(offsetMinutes ~/ 60)}:${two(offsetMinutes % 60)} '
+      '${t.year}';
 }
