@@ -26,7 +26,7 @@ class AppTraceConfig {
 
   const AppTraceConfig({
     this.enabled = kDebugMode,
-    this.maxLogs = 300,
+    this.maxLogs = 500,
     this.maxBodyLength = 100 * 1024,
     this.captureRequestBody = true,
     this.captureResponseBody = true,

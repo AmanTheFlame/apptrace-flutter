@@ -1,26 +1,38 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
-import 'package:apptrace_flutter/src/data/apptrace_data.dart';
-import 'package:apptrace_flutter/src/core/network/apptrace_core_network.dart';
+import 'package:apptrace_flutter/src/core/common/apptrace_core_common.dart';
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
-import 'package:apptrace_flutter/src/feature/mock/apptrace_feature_mock.dart';
+import 'package:apptrace_flutter/src/data/apptrace_data.dart';
+import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
+import 'package:apptrace_flutter/src/feature/detail/detail_strings.dart';
+import 'package:apptrace_flutter/src/feature/detail/event_stack_tab.dart';
+import 'package:apptrace_flutter/src/feature/detail/event_summary_tab.dart';
+import 'package:apptrace_flutter/src/feature/detail/logic/network_mock_logic.dart';
+import 'package:apptrace_flutter/src/feature/detail/logic/detail_json_helpers.dart';
+import 'package:apptrace_flutter/src/feature/detail/mvi/detail_tab_memory_notifier.dart';
+import 'package:apptrace_flutter/src/feature/detail/mvi/event_detail_notifier.dart';
+import 'package:apptrace_flutter/src/feature/detail/mvi/network_detail_notifier.dart';
+import 'package:apptrace_flutter/src/feature/detail/network_mock_tab.dart';
+import 'package:apptrace_flutter/src/feature/detail/network_overview_tab.dart';
+import 'package:apptrace_flutter/src/feature/detail/network_replay_tab.dart';
+import 'package:apptrace_flutter/src/feature/detail/network_request_tab.dart';
+import 'package:apptrace_flutter/src/feature/detail/network_response_tab.dart';
+import 'package:apptrace_flutter/src/feature/detail/network_search_bar.dart';
 
-import 'replay_edit_sheet.dart';
+enum _NetworkTab { overview, request, response, mock, replay }
 
-enum _DetailTab { overview, request, response, curl, timing, mock }
-
-/// Detail screen for inspecting captured HTTP transactions and event traces.
+/// Detail screen for a captured HTTP transaction or a crash, ANR, or custom event.
 ///
-/// Supports HTTP transactions with swipeable `Overview`, `Request`, `Response`,
-/// `Timing`, and `Mock` tabs as well as Crash, ANR, and custom Event traces.
-class AppTraceActionDetailScreen extends StatefulWidget {
+/// Network tabs: Overview, Request, Response, Mock, Replay.
+/// Event tabs: Summary, plus Stack when a stack trace exists or the event is a crash/ANR.
+class AppTraceActionDetailScreen extends ConsumerStatefulWidget {
   final NetworkLog? networkLog;
   final TraceEvent? traceEvent;
   final AppTracePalette palette;
   final int feedCount;
+  final AppTraceStrings? strings;
 
   const AppTraceActionDetailScreen._({
     super.key,
@@ -28,6 +40,7 @@ class AppTraceActionDetailScreen extends StatefulWidget {
     required this.feedCount,
     this.networkLog,
     this.traceEvent,
+    this.strings,
   });
 
   factory AppTraceActionDetailScreen.network({
@@ -35,11 +48,13 @@ class AppTraceActionDetailScreen extends StatefulWidget {
     required NetworkLog log,
     required AppTracePalette palette,
     int feedCount = 0,
+    AppTraceStrings? strings,
   }) => AppTraceActionDetailScreen._(
     key: key,
     networkLog: log,
     palette: palette,
     feedCount: feedCount,
+    strings: strings,
   );
 
   factory AppTraceActionDetailScreen.event({
@@ -47,1169 +62,272 @@ class AppTraceActionDetailScreen extends StatefulWidget {
     required TraceEvent event,
     required AppTracePalette palette,
     int feedCount = 0,
+    AppTraceStrings? strings,
   }) => AppTraceActionDetailScreen._(
     key: key,
     traceEvent: event,
     palette: palette,
     feedCount: feedCount,
+    strings: strings,
   );
 
   @override
-  State<AppTraceActionDetailScreen> createState() =>
+  ConsumerState<AppTraceActionDetailScreen> createState() =>
       _AppTraceActionDetailScreenState();
 }
 
 class _AppTraceActionDetailScreenState
-    extends State<AppTraceActionDetailScreen> {
-  final PageController _pageController = PageController();
+    extends ConsumerState<AppTraceActionDetailScreen> {
+  AppTraceStrings get _s => widget.strings ?? AppTraceStrings.english;
+
   final TextEditingController _searchController = TextEditingController();
-  final Map<_DetailTab, GlobalKey> _tabKeys = {
-    for (final t in _DetailTab.values) t: GlobalKey(),
-  };
-  _DetailTab _activeTab = _DetailTab.overview;
-  bool _replaying = false;
-  bool _searchOpen = false;
-  String _searchQuery = '';
+  late int _selectedIndex;
+
+  NetworkLog? get _log => widget.networkLog;
+  TraceEvent? get _event => widget.traceEvent;
+
+  bool get _showEventStack {
+    final event = _event!;
+    final hasTrace = (event.stackTrace ?? '').trim().isNotEmpty;
+    return hasTrace ||
+        event.type == TraceEventType.crash ||
+        event.type == TraceEventType.anr;
+  }
+
+  int get _tabCount => _log != null ? _NetworkTab.values.length : (_showEventStack ? 2 : 1);
+
+  @override
+  void initState() {
+    super.initState();
+    final memory = ref.read(detailTabMemoryProvider);
+    final log = _log;
+    final event = _event;
+    if (event != null) {
+      ref.read(eventDetailProvider.notifier).loadEvent(event);
+    }
+    final saved = log != null
+        ? memory.networkDetailTabs[log.id]
+        : memory.eventDetailTabs[event!.id];
+    _selectedIndex = (saved ?? 0).clamp(0, _tabCount - 1);
+  }
 
   @override
   void dispose() {
-    _pageController.dispose();
     _searchController.dispose();
     super.dispose();
   }
 
-  void _toggleSearch() {
-    setState(() {
-      _searchOpen = !_searchOpen;
-      if (!_searchOpen) {
-        _searchController.clear();
-        _searchQuery = '';
-      }
-    });
-  }
-
-  int _countMatches() {
-    final q = _searchQuery.trim().toLowerCase();
-    if (q.isEmpty) return 0;
-    final buffer = StringBuffer();
-    final log = widget.networkLog;
+  void _selectTab(int index) {
+    setState(() => _selectedIndex = index);
+    final log = _log;
+    final event = _event;
+    final memory = ref.read(detailTabMemoryProvider.notifier);
     if (log != null) {
-      buffer.writeln(log.url);
-      log.requestHeaders.forEach((k, v) => buffer.writeln('$k: $v'));
-      log.responseHeaders.forEach((k, v) => buffer.writeln('$k: $v'));
-      buffer.writeln(log.formattedRequestBody ?? '');
-      buffer.writeln(log.formattedResponseBody ?? '');
-      buffer.writeln(log.error ?? '');
-      buffer.writeln(log.stackTrace ?? '');
-    } else if (widget.traceEvent != null) {
-      final ev = widget.traceEvent!;
-      buffer.writeln(ev.title);
-      buffer.writeln(ev.subtitle);
-      buffer.writeln(ev.meta);
-      buffer.writeln(ev.formattedDetails ?? '');
-      buffer.writeln(ev.stackTrace ?? '');
-    }
-    final haystack = buffer.toString().toLowerCase();
-    var count = 0;
-    var index = 0;
-    while ((index = haystack.indexOf(q, index)) != -1) {
-      count++;
-      index += q.length;
-    }
-    return count;
-  }
-
-  Future<void> _replayRequest(NetworkLog log) async {
-    final uri = log.uri;
-    if (uri == null || _replaying) return;
-    setState(() => _replaying = true);
-    final client = AppTraceHttpClient(null, AppTraceCore.instance);
-    try {
-      final request = http.Request(log.method.toUpperCase(), uri);
-      log.requestHeaders.forEach((key, value) {
-        if (value != '••••••' && key.toLowerCase() != 'content-length') {
-          request.headers[key] = value;
-        }
-      });
-      final reqBody = log.formattedRequestBody;
-      if (reqBody != null &&
-          reqBody.isNotEmpty &&
-          log.method.toUpperCase() != 'GET' &&
-          log.method.toUpperCase() != 'HEAD') {
-        request.body = reqBody;
-      }
-      final streamed = await client.send(request);
-      await streamed.stream.drain<void>();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text('Replayed: HTTP ${streamed.statusCode}'),
-            duration: const Duration(seconds: 2),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text('Replay failed: $error'),
-            duration: const Duration(seconds: 3),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-    } finally {
-      client.close();
-      if (mounted) setState(() => _replaying = false);
+      memory.rememberNetworkTab(log.id, index);
+    } else if (event != null) {
+      memory.rememberEventTab(event.id, index);
     }
   }
 
-  void _ensureTabVisible(_DetailTab tab) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final ctx = _tabKeys[tab]?.currentContext;
-      if (ctx != null && mounted) {
-        Scrollable.ensureVisible(
-          ctx,
-          alignment: 0.5,
-          duration: AppTraceTokens.surfaceEnter,
-          curve: Curves.easeOutCubic,
-        );
-      }
-    });
+  List<MockRule> _currentRules() =>
+      ref.watch(mockRulesProvider).valueOrNull ??
+      ref.watch(mockRuleRepositoryProvider).rules;
+
+  int _countNetworkMatches(NetworkLog log, String query) {
+    final needle = query.trim();
+    if (needle.isEmpty) return 0;
+    final haystack = [
+      log.url,
+      ...log.requestHeaders.entries.map((e) => '${e.key}: ${e.value}'),
+      ...log.responseHeaders.entries.map((e) => '${e.key}: ${e.value}'),
+      log.formattedRequestBody ?? '',
+      log.formattedResponseBody ?? '',
+      log.error ?? '',
+      log.stackTrace ?? '',
+    ].join('\n');
+    return findAllMatchOffsets(haystack, needle).length;
   }
 
-  void _selectTab(_DetailTab tab) {
-    if (tab == _activeTab) {
-      _ensureTabVisible(tab);
-      return;
+  void _toggleSearch() {
+    final notifier = ref.read(networkDetailProvider.notifier);
+    if (ref.read(networkDetailProvider).showSearch) {
+      _searchController.clear();
     }
-    setState(() => _activeTab = tab);
-    _ensureTabVisible(tab);
-    _pageController.animateToPage(
-      tab.index,
-      duration: AppTraceTokens.surfaceEnter,
-      curve: Curves.easeOutCubic,
-    );
+    notifier.toggleSearch();
   }
 
-  void _copy(String content, {String? snackLabel}) {
-    Clipboard.setData(ClipboardData(text: content));
-    if (snackLabel != null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text('$snackLabel copied to clipboard'),
-            duration: const Duration(seconds: 2),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+  void _copyCurl(NetworkLog log) {
+    Clipboard.setData(ClipboardData(text: log.toCurl()));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(_s.copiedToClipboard(_s.curlCommandLabel)),
+          duration: const Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  Future<void> _openShareSheet() async {
+    final networkNotifier = ref.read(networkDetailProvider.notifier);
+    final eventNotifier = ref.read(eventDetailProvider.notifier);
+    if (_log != null) {
+      networkNotifier.openShareSheet();
+    } else {
+      eventNotifier.openShareSheet();
     }
-  }
-
-  void _openShareSheet() {
-    showAppTraceShareSheet(
+    await showAppTraceShareSheet(
       context,
       palette: widget.palette,
-      networkLog: widget.networkLog,
-      traceEvent: widget.traceEvent,
+      networkLog: _log,
+      traceEvent: _event,
       redactedHeaders: AppTraceCore.instance.config.redactedHeaders,
+      strings: widget.strings,
     );
+    if (!mounted) return;
+    networkNotifier.dismissShareSheet();
+    eventNotifier.dismissShareSheet();
+  }
+
+  void _createMockFromResponse(NetworkLog log) {
+    ref.read(networkDetailProvider.notifier).createMockFromResponse(log);
+    _selectTab(_NetworkTab.mock.index);
   }
 
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
-    final log = widget.networkLog;
-    final event = widget.traceEvent;
-
-    final headerTitle = log != null
-        ? '${log.method} ${log.path}'
-        : event!.title;
-    final headerSub = log != null
+    final log = _log;
+    final event = _event;
+    final headerTitle = log != null ? '${log.method} ${log.path}' : event!.title;
+    final headerSubtitle = log != null
         ? '${log.host.isNotEmpty ? '${log.host} · ' : ''}${AppTraceFormat.time(log.requestTime)}'
         : '${event!.subtitle.isNotEmpty ? '${event.subtitle} · ' : ''}${AppTraceFormat.time(event.timestamp)}';
-    const shareLabel = 'Share';
 
-    final mediaPadding = MediaQuery.paddingOf(context);
-    final headerHeight = mediaPadding.top + (_searchOpen ? 116 : 64);
+    final tabItems = log != null
+        ? _networkTabItems(log)
+        : [
+            const CommonTabItem(label: DetailStrings.tabSummary),
+            if (_showEventStack)
+              const CommonTabItem(label: DetailStrings.tabStack),
+          ];
 
-    return Theme(
-      data: ThemeData(
-        brightness: p.brightness,
-        scaffoldBackgroundColor: p.background,
-        colorScheme: ColorScheme(
-          brightness: p.brightness,
-          primary: p.primary,
-          onPrimary: p.onPrimary,
-          secondary: p.primary,
-          onSecondary: p.onPrimary,
-          error: p.error,
-          onError: p.onPrimary,
-          surface: p.surface,
-          onSurface: p.onSurface,
-        ),
-      ),
-      child: AppTraceEdgeToEdge(
-        palette: p,
-        child: Scaffold(
-          backgroundColor: p.background,
-          body: Stack(
-            children: [
-              Positioned.fill(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 640),
-                    child: log != null
-                        ? _buildHttpView(
-                            p,
-                            log,
-                            headerHeight,
-                            mediaPadding.bottom,
-                          )
-                        : _buildEventView(
-                            p,
-                            event!,
-                            headerHeight,
-                            mediaPadding.bottom,
-                          ),
-                  ),
-                ),
-              ),
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: _buildHeader(p, headerTitle, headerSub, shareLabel),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+    final networkState = log != null ? ref.watch(networkDetailProvider) : null;
+    final showSearch = networkState?.showSearch ?? false;
+    final query = networkState?.searchQuery ?? '';
+    final activeMatch = networkState?.activeMatchIndex ?? 0;
+    final matchCount = log != null ? _countNetworkMatches(log, query) : 0;
 
-  Widget _buildHeader(
-    AppTracePalette p,
-    String title,
-    String subtitle,
-    String shareLabel,
-  ) {
-    final matchCount = _searchOpen ? _countMatches() : 0;
-    return AppTraceBlurredHeader(
+    return AppTraceEdgeToEdge(
       palette: p,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTraceTokens.gutterLg,
-        vertical: AppTraceTokens.gutterMd,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              AppTraceHeaderIconButton(
-                icon: Icons.arrow_back,
-                tooltip: 'Back to feed',
-                palette: p,
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      title,
-                      style: AppTraceTokens.titleMd(p.onSurface),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(
-                      subtitle,
-                      style: AppTraceTokens.bodySm(p.onSurfaceVariant),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-              if (widget.networkLog != null) ...[
-                const SizedBox(width: 8),
-                AppTraceHeaderIconButton(
-                  icon: Icons.replay_rounded,
-                  tooltip: 'Replay and edit request',
-                  palette: p,
-                  onPressed: () => ReplayEditSheet.show(
-                    context,
-                    log: widget.networkLog!,
-                    palette: p,
-                  ),
-                ),
-              ],
-              const SizedBox(width: 8),
-              AppTraceHeaderIconButton(
-                icon: _searchOpen ? Icons.close : Icons.search,
-                tooltip: _searchOpen ? 'Close search' : 'Search details',
-                palette: p,
-                active: _searchOpen,
-                onPressed: _toggleSearch,
-              ),
-              const SizedBox(width: 6),
-              FilledButton.icon(
-                onPressed: _openShareSheet,
-                icon: const Icon(Icons.share, size: 16),
-                label: Text(shareLabel),
-                style: FilledButton.styleFrom(
-                  backgroundColor: p.primary,
-                  foregroundColor: p.onPrimary,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  textStyle: AppTraceTokens.labelSm(p.onPrimary),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(
-                      AppTraceTokens.radiusMd,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (_searchOpen) ...[
-            const SizedBox(height: 8),
-            TextField(
-              controller: _searchController,
-              autofocus: true,
-              onChanged: (v) => setState(() => _searchQuery = v),
-              style: AppTraceTokens.bodyMd(p.onSurface),
-              decoration: InputDecoration(
-                hintText: 'Search URL, headers, JSON, or stack trace...',
-                hintStyle: AppTraceTokens.bodySm(p.onSurfaceVariant),
-                prefixIcon: Icon(
-                  Icons.search,
-                  size: 18,
-                  color: p.onSurfaceVariant,
-                ),
-                suffixIcon: _searchQuery.trim().isEmpty
-                    ? null
-                    : Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: matchCount > 0
-                                    ? p.warningSoft
-                                    : p.errorSoft,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                '$matchCount match${matchCount == 1 ? '' : 'es'}',
-                                style: AppTraceTokens.labelXs(
-                                  matchCount > 0 ? p.warning : p.error,
-                                ),
-                              ),
-                            ),
-                            IconButton(
-                              icon: Icon(
-                                Icons.clear,
-                                size: 16,
-                                color: p.onSurfaceVariant,
-                              ),
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() => _searchQuery = '');
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                filled: true,
-                fillColor: p.background,
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 9),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppTraceTokens.radiusMd),
-                  borderSide: BorderSide(color: p.outlineVariant),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppTraceTokens.radiusMd),
-                  borderSide: BorderSide(color: p.outlineVariant),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppTraceTokens.radiusMd),
-                  borderSide: BorderSide(color: p.primary, width: 1.5),
-                ),
-              ),
+      child: CommonScaffold(
+        palette: p,
+        title: headerTitle,
+        subtitle: headerSubtitle,
+        strings: widget.strings,
+        onBack: () => Navigator.of(context).pop(),
+        actions: [
+          if (log != null) ...[
+            AppTraceHeaderIconButton(
+              icon: Icons.search,
+              tooltip: DetailStrings.searchHint,
+              palette: p,
+              active: showSearch,
+              onPressed: _toggleSearch,
+            ),
+            AppTraceHeaderIconButton(
+              icon: Icons.terminal,
+              tooltip: DetailStrings.copyCurl,
+              palette: p,
+              onPressed: () => _copyCurl(log),
             ),
           ],
-        ],
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // HTTP TRANSACTION VIEW
-  // ---------------------------------------------------------------------------
-
-  Widget _buildHttpView(
-    AppTracePalette p,
-    NetworkLog log,
-    double topPadding,
-    double bottomPadding,
-  ) {
-    return Column(
-      children: [
-        Padding(
-          padding: EdgeInsets.only(top: topPadding + 16),
-          child: Container(
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: p.surface,
-              border: Border(bottom: BorderSide(color: p.outlineVariant)),
-            ),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppTraceTokens.gutterSm,
-              ),
-              child: Row(
-                children: [
-                  _underlineTab(p, _DetailTab.overview, 'Overview'),
-                  _underlineTab(p, _DetailTab.request, 'Request'),
-                  _underlineTab(p, _DetailTab.response, 'Response'),
-                  _underlineTab(p, _DetailTab.curl, 'cURL'),
-                  _underlineTab(p, _DetailTab.timing, 'Timing'),
-                  _underlineTab(p, _DetailTab.mock, 'Mock'),
-                ],
-              ),
-            ),
-          ),
-        ),
-        Expanded(
-          child: PageView(
-            controller: _pageController,
-            onPageChanged: (index) {
-              final next = _DetailTab.values[index];
-              setState(() => _activeTab = next);
-              _ensureTabVisible(next);
-            },
-            children: [
-              _detailPage(bottomPadding, _buildOverviewPanel(p, log)),
-              _detailPage(bottomPadding, _buildRequestPanel(p, log)),
-              _detailPage(bottomPadding, _buildResponsePanel(p, log)),
-              _detailPage(bottomPadding, _buildCurlPanel(p, log)),
-              _detailPage(bottomPadding, _buildTimingPanel(p, log)),
-              _detailPage(bottomPadding, _buildMockPanel(p, log)),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildCurlPanel(AppTracePalette p, NetworkLog log) {
-    final curl = log.toCurl();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _card(
-          p,
-          children: [
-            Row(
-              children: [
-                Text('cURL Command', style: AppTraceTokens.titleMd(p.onSurface)),
-                const Spacer(),
-                TextButton.icon(
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: curl));
-                    ScaffoldMessenger.of(context)
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(
-                        const SnackBar(
-                          content: Text('cURL copied to clipboard'),
-                          duration: Duration(seconds: 2),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                  },
-                  icon: Icon(Icons.copy, size: 15, color: p.primary),
-                  label: Text('Copy', style: AppTraceTokens.labelSm(p.primary)),
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: p.background,
-                borderRadius: BorderRadius.circular(AppTraceTokens.radiusSm),
-                border: Border.all(color: p.outlineVariant),
-              ),
-              child: SelectableText(
-                curl,
-                style: AppTraceTokens.monoSm(p.onSurface),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStatusHeroCard(AppTracePalette p, NetworkLog log) {
-    final tone = _networkTone(log);
-    final statusText = log.statusCode != null
-        ? '${log.statusCode}${log.statusMessage != null && log.statusMessage!.isNotEmpty ? ' ${log.statusMessage}' : ''}'
-        : (log.error != null ? 'ERROR' : 'PENDING');
-
-    return _card(
-      p,
-      children: [
-        Row(
-          children: [
-            AppTraceToneBadge(label: statusText, tone: tone, palette: p),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: p.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(AppTraceTokens.radiusSm),
-              ),
-              child: Text(
-                log.isMocked ? 'MOCK ENGINE' : 'HTTP/2 · TLS',
-                style: AppTraceTokens.labelXs(p.onSurfaceVariant),
-              ),
-            ),
-            const Spacer(),
-            Text(
-              AppTraceFormat.duration(log.durationMs),
-              style: AppTraceTokens.monoSm(p.onSurfaceVariant),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppTraceTokens.gutterMd),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(AppTraceTokens.gutterSm),
-          decoration: BoxDecoration(
-            color: p.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(AppTraceTokens.radiusSm),
-            border: Border.all(color: p.outlineVariant),
-          ),
-          child: _highlightedText(
-            p,
-            log.url,
-            AppTraceTokens.monoMd(p.onSurface),
-          ),
-        ),
-        const SizedBox(height: AppTraceTokens.gutterMd),
-        Divider(height: 1, color: p.outlineVariant),
-        const SizedBox(height: AppTraceTokens.gutterSm),
-        Row(
-          children: [
-            Expanded(
-              child: _heroMetric(
-                p,
-                'HOST',
-                log.host.isNotEmpty ? log.host : '—',
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _heroMetric(
-                p,
-                'REQ SIZE',
-                AppTraceFormat.bytes(log.requestSize),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _heroMetric(
-                p,
-                'RES SIZE',
-                AppTraceFormat.bytes(log.responseSize),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppTraceTokens.gutterMd),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: _replaying ? null : () => _replayRequest(log),
-            icon: _replaying
-                ? const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.replay_rounded, size: 16),
-            label: Text(_replaying ? 'Replaying...' : 'Replay'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: p.primary,
-              side: BorderSide(color: p.outlineVariant),
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              textStyle: AppTraceTokens.labelSm(p.primary),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppTraceTokens.radiusSm),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _detailPage(double bottomPadding, Widget child) {
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
-        AppTraceTokens.gutterLg,
-        AppTraceTokens.gutterMd,
-        AppTraceTokens.gutterLg,
-        24 + bottomPadding,
-      ),
-      children: [child],
-    );
-  }
-
-  Widget _underlineTab(AppTracePalette p, _DetailTab tab, String label) {
-    final active = _activeTab == tab;
-    return InkWell(
-      key: _tabKeys[tab],
-      onTap: () => _selectTab(tab),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              color: active ? p.primary : Colors.transparent,
-              width: 2,
-            ),
-          ),
-        ),
-        child: Text(
-          label,
-          style: AppTraceTokens.labelMd(
-            active ? p.primary : p.onSurfaceVariant,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildOverviewPanel(AppTracePalette p, NetworkLog log) {
-    final totalMs = log.durationMs ?? 0;
-    final dnsMs = (totalMs * 0.28).round();
-    final ttfbMs = (totalMs * 0.56).round();
-    final downloadMs = (totalMs - dnsMs - ttfbMs).clamp(0, totalMs);
-    final redactedFound = log.requestHeaders.entries
-        .where((e) => e.value == '••••••')
-        .map((e) => e.key)
-        .toList();
-
-    return Column(
-      children: [
-        _buildStatusHeroCard(p, log),
-        const SizedBox(height: AppTraceTokens.gutterMd),
-        _card(
-          p,
-          children: [
-            Text(
-              'Connection & Metadata',
-              style: AppTraceTokens.titleMd(p.onSurface),
-            ),
-            const SizedBox(height: AppTraceTokens.gutterSm),
-            _metaRow(
-              p,
-              'Interceptor',
-              log.isMocked ? 'AppTraceMock' : 'AppTraceCore',
-            ),
-            _metaRow(p, 'Trace ID', log.id),
-            _metaRow(p, 'Content-Type', log.contentType ?? '—'),
-            if (log.error != null)
-              _metaRow(p, 'Error', log.error!, valueColor: p.error),
-            if (redactedFound.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Text(
-                    'Redacted Headers',
-                    style: AppTraceTokens.bodySm(p.onSurfaceVariant),
-                  ),
-                  const Spacer(),
-                  Wrap(
-                    spacing: 4,
-                    children: [
-                      for (final h in redactedFound)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: p.warningSoft,
-                            borderRadius: BorderRadius.circular(
-                              AppTraceTokens.radiusSm,
-                            ),
-                          ),
-                          child: Text(
-                            h,
-                            style: AppTraceTokens.labelXs(p.warning),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ],
-          ],
-        ),
-        const SizedBox(height: AppTraceTokens.gutterMd),
-        _card(
-          p,
-          children: [
-            Row(
-              children: [
-                Text(
-                  'Latency Breakdown',
-                  style: AppTraceTokens.titleMd(p.onSurface),
-                ),
-                const Spacer(),
-                Text(
-                  '${AppTraceFormat.duration(log.durationMs)} total',
-                  style: AppTraceTokens.monoSm(p.primary),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppTraceTokens.gutterMd),
-            _waterfallBar(p, 'DNS + TLS', dnsMs, totalMs, p.info),
-            const SizedBox(height: AppTraceTokens.gutterSm),
-            _waterfallBar(p, 'Server TTFB', ttfbMs, totalMs, p.primary),
-            const SizedBox(height: AppTraceTokens.gutterSm),
-            _waterfallBar(p, 'Download', downloadMs, totalMs, p.success),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildRequestPanel(AppTracePalette p, NetworkLog log) {
-    final reqBody = log.formattedRequestBody;
-    return Column(
-      children: [
-        AppTraceCollapsibleHeadersCard(
-          title: 'Request Headers (${log.requestHeaders.length})',
-          headers: log.requestHeaders,
-          searchQuery: _searchQuery,
-          palette: p,
-        ),
-        const SizedBox(height: AppTraceTokens.gutterMd),
-        AppTracePayloadBodyCard(
-          title: 'Request Body (${AppTraceFormat.bytes(log.requestSize)})',
-          rawBody: reqBody,
-          searchQuery: _searchQuery,
-          palette: p,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildResponsePanel(AppTracePalette p, NetworkLog log) {
-    final resBody = log.formattedResponseBody;
-    return Column(
-      children: [
-        AppTraceCollapsibleHeadersCard(
-          title: 'Response Headers (${log.responseHeaders.length})',
-          headers: log.responseHeaders,
-          searchQuery: _searchQuery,
-          palette: p,
-        ),
-        const SizedBox(height: AppTraceTokens.gutterMd),
-        AppTracePayloadBodyCard(
-          title: 'Response Body (${AppTraceFormat.bytes(log.responseSize)})',
-          rawBody: (resBody != null && resBody.isNotEmpty)
-              ? resBody
-              : log.error,
-          searchQuery: _searchQuery,
-          palette: p,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTimingPanel(AppTracePalette p, NetworkLog log) {
-    final totalMs = log.durationMs ?? 0;
-    final dnsMs = (totalMs * 0.09).round();
-    final tlsMs = (totalMs * 0.24).round();
-    final waitMs = (totalMs * 0.54).round();
-    final downloadMs = (totalMs - dnsMs - tlsMs - waitMs).clamp(0, totalMs);
-
-    return _card(
-      p,
-      children: [
-        Text('Detailed Waterfall', style: AppTraceTokens.titleMd(p.onSurface)),
-        const SizedBox(height: AppTraceTokens.gutterSm),
-        _metaRow(p, 'DNS Lookup', '$dnsMs ms'),
-        _metaRow(p, 'TCP + TLS Handshake', '$tlsMs ms'),
-        _metaRow(p, 'Request Sent & Server Wait', '$waitMs ms'),
-        _metaRow(p, 'Response Download', '$downloadMs ms'),
-        if (log.isMocked) ...[
-          const SizedBox(height: 6),
-          Text(
-            'Note: Breakdown is simulated from total elapsed time for mocked requests.',
-            style: AppTraceTokens.bodySm(p.onSurfaceVariant),
+          AppTraceHeaderIconButton(
+            icon: Icons.ios_share,
+            tooltip: DetailStrings.shareDetail,
+            palette: p,
+            onPressed: _openShareSheet,
           ),
         ],
-      ],
+        headerBottomContent: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (log != null && showSearch)
+              NetworkSearchBar(
+                controller: _searchController,
+                palette: p,
+                query: query,
+                matchCount: matchCount,
+                activeMatchIndex: activeMatch,
+                onChanged: ref
+                    .read(networkDetailProvider.notifier)
+                    .updateSearchQuery,
+                onPrevious: () => ref
+                    .read(networkDetailProvider.notifier)
+                    .previousMatch(matchCount),
+                onNext: () => ref
+                    .read(networkDetailProvider.notifier)
+                    .nextMatch(matchCount),
+              ),
+            CommonTabBar(
+              tabs: tabItems,
+              selectedIndex: _selectedIndex.clamp(0, tabItems.length - 1),
+              palette: p,
+              onTabSelected: _selectTab,
+            ),
+          ],
+        ),
+        child: log != null
+            ? _buildNetworkBody(log, query, networkState!.pendingMockDraft)
+            : _buildEventBody(event!),
+      ),
     );
   }
 
-  Widget _buildMockPanel(AppTracePalette p, NetworkLog log) {
-    return StreamBuilder<List<MockRule>>(
-      stream: AppTraceCore.instance.mockStore.stream,
-      initialData: AppTraceCore.mockRules,
-      builder: (context, snapshot) {
-        final rules = snapshot.data ?? const <MockRule>[];
-        final matching = rules
-            .where(
-              (r) =>
-                  (r.method.toUpperCase() == 'ANY' ||
-                      r.method.toUpperCase() == log.method.toUpperCase()) &&
-                  (log.path == r.pathPattern ||
-                      log.path.startsWith(r.pathPattern) ||
-                      log.url.contains(r.pathPattern)),
-            )
-            .toList(growable: false);
+  List<CommonTabItem> _networkTabItems(NetworkLog log) {
+    final mockCount = mocksForEndpoint(log, _currentRules()).length;
+    return [
+      const CommonTabItem(label: DetailStrings.tabOverview),
+      const CommonTabItem(label: DetailStrings.tabRequest),
+      const CommonTabItem(label: DetailStrings.tabResponse),
+      CommonTabItem(label: DetailStrings.tabMock, count: mockCount),
+      const CommonTabItem(label: DetailStrings.tabReplay),
+    ];
+  }
 
-        return AppTraceInlineMockEditor(
+  Widget _buildNetworkBody(NetworkLog log, String query, MockRule? draft) {
+    final p = widget.palette;
+    final tab = _NetworkTab.values[_selectedIndex.clamp(0, _NetworkTab.values.length - 1)];
+    switch (tab) {
+      case _NetworkTab.overview:
+        return NetworkOverviewTab(log: log, palette: p);
+      case _NetworkTab.request:
+        return NetworkRequestTab(log: log, searchQuery: query, palette: p);
+      case _NetworkTab.response:
+        return NetworkResponseTab(
           log: log,
-          existingRule: matching.isNotEmpty ? matching.first : null,
+          searchQuery: query,
+          palette: p,
+          onCreateMock: () => _createMockFromResponse(log),
+        );
+      case _NetworkTab.mock:
+        return NetworkMockTab(
+          log: log,
+          rules: _currentRules(),
+          draft: draft,
           palette: p,
         );
-      },
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // CRASH / ANR / EVENT TRACE VIEW
-  // ---------------------------------------------------------------------------
-
-  Widget _buildEventView(
-    AppTracePalette p,
-    TraceEvent event,
-    double topPadding,
-    double bottomPadding,
-  ) {
-    final tone = event.type == TraceEventType.crash
-        ? AppTraceTone.error
-        : event.type == TraceEventType.anr
-        ? AppTraceTone.warning
-        : AppTraceTone.info;
-    final badgeLabel = event.type == TraceEventType.crash
-        ? 'FATAL CRASH'
-        : event.type == TraceEventType.anr
-        ? 'ANR BLOCK'
-        : 'EVENT TRACK';
-    final details = event.formattedDetails;
-
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
-        AppTraceTokens.gutterLg,
-        topPadding + AppTraceTokens.gutterLg,
-        AppTraceTokens.gutterLg,
-        88 + bottomPadding,
-      ),
-      children: [
-        _card(
-          p,
-          children: [
-            Row(
-              children: [
-                AppTraceToneBadge(label: badgeLabel, tone: tone, palette: p),
-                const Spacer(),
-                Text(
-                  event.meta.isNotEmpty ? event.meta : event.secondaryLabel,
-                  style: AppTraceTokens.monoSm(p.onSurfaceVariant),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppTraceTokens.gutterMd),
-            SelectableText(
-              event.title,
-              style: AppTraceTokens.titleLg(p.onSurface),
-            ),
-            if (event.subtitle.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              SelectableText(
-                event.subtitle,
-                style: AppTraceTokens.bodySm(p.onSurfaceVariant),
-              ),
-            ],
-            if (event.blockedMs != null) ...[
-              const SizedBox(height: 10),
-              _metaRow(p, 'Blocked Duration', '${event.blockedMs} ms'),
-            ],
-          ],
-        ),
-        if (details != null && details.isNotEmpty) ...[
-          const SizedBox(height: AppTraceTokens.gutterMd),
-          _bodyCard(
-            p,
-            title: 'Payload',
-            badge: 'JSON / Text',
-            badgeColor: p.info,
-            content: details,
-          ),
-        ],
-        if (event.stackTrace != null && event.stackTrace!.isNotEmpty) ...[
-          const SizedBox(height: AppTraceTokens.gutterMd),
-          _bodyCard(
-            p,
-            title: 'Stack Trace',
-            badge: 'Copy',
-            badgeColor: p.primary,
-            content: event.stackTrace!,
-          ),
-        ],
-      ],
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // SHARED CARD BUILDERS
-  // ---------------------------------------------------------------------------
-
-  Widget _card(AppTracePalette p, {required List<Widget> children}) {
-    return Container(
-      padding: const EdgeInsets.all(AppTraceTokens.gutterLg),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(AppTraceTokens.radiusMd),
-        border: Border.all(color: p.outlineVariant),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: children,
-      ),
-    );
-  }
-
-  Widget _heroMetric(AppTracePalette p, String label, String value) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: AppTraceTokens.labelXs(p.onSurfaceVariant)),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          style: AppTraceTokens.monoSm(p.onSurface),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ],
-    );
-  }
-
-  Widget _metaRow(
-    AppTracePalette p,
-    String label,
-    String value, {
-    Color? valueColor,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: p.outlineVariant.withValues(alpha: 0.5)),
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: AppTraceTokens.bodySm(p.onSurfaceVariant),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: SelectableText(
-              value,
-              textAlign: TextAlign.right,
-              style: AppTraceTokens.monoSm(valueColor ?? p.onSurface),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _waterfallBar(
-    AppTracePalette p,
-    String label,
-    int ms,
-    int totalMs,
-    Color barColor,
-  ) {
-    final ratio = totalMs <= 0 ? 0.0 : (ms / totalMs).clamp(0.03, 1.0);
-    return Row(
-      children: [
-        SizedBox(
-          width: 86,
-          child: Text(label, style: AppTraceTokens.bodySm(p.onSurfaceVariant)),
-        ),
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: Container(
-              height: 8,
-              color: p.surfaceContainer,
-              alignment: Alignment.centerLeft,
-              child: FractionallySizedBox(
-                widthFactor: ratio,
-                child: Container(color: barColor),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 52,
-          child: Text(
-            '$ms ms',
-            textAlign: TextAlign.right,
-            style: AppTraceTokens.monoSm(p.onSurface),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _bodyCard(
-    AppTracePalette p, {
-    required String title,
-    required String badge,
-    required Color badgeColor,
-    required String content,
-  }) {
-    return _card(
-      p,
-      children: [
-        Row(
-          children: [
-            Text(title, style: AppTraceTokens.titleMd(p.onSurface)),
-            const Spacer(),
-            InkWell(
-              onTap: () => _copy(content, snackLabel: title),
-              borderRadius: BorderRadius.circular(6),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(badge, style: AppTraceTokens.labelXs(badgeColor)),
-                    const SizedBox(width: 4),
-                    Icon(Icons.copy, size: 13, color: p.onSurfaceVariant),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppTraceTokens.gutterSm),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(AppTraceTokens.gutterMd),
-          decoration: BoxDecoration(
-            color: p.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(AppTraceTokens.radiusSm),
-            border: Border.all(color: p.outlineVariant),
-          ),
-          child: _highlightedText(
-            p,
-            content,
-            AppTraceTokens.monoSm(p.onSurface),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _highlightedText(
-    AppTracePalette p,
-    String text,
-    TextStyle baseStyle, {
-    TextAlign textAlign = TextAlign.start,
-  }) {
-    final query = _searchQuery.trim();
-    if (query.isEmpty) {
-      return SelectableText(text, textAlign: textAlign, style: baseStyle);
+      case _NetworkTab.replay:
+        return NetworkReplayTab(log: log, palette: p);
     }
-
-    final lowerText = text.toLowerCase();
-    final lowerQuery = query.toLowerCase();
-    final spans = <TextSpan>[];
-    var start = 0;
-
-    while (true) {
-      final index = lowerText.indexOf(lowerQuery, start);
-      if (index == -1) {
-        spans.add(TextSpan(text: text.substring(start), style: baseStyle));
-        break;
-      }
-      if (index > start) {
-        spans.add(
-          TextSpan(text: text.substring(start, index), style: baseStyle),
-        );
-      }
-      spans.add(
-        TextSpan(
-          text: text.substring(index, index + query.length),
-          style: baseStyle.copyWith(
-            backgroundColor: p.isDark
-                ? const Color(0xFF78350F)
-                : const Color(0xFFFDE68A),
-            color: p.isDark ? const Color(0xFFFEF3C7) : const Color(0xFF191B24),
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      );
-      start = index + query.length;
-    }
-
-    return SelectableText.rich(TextSpan(children: spans), textAlign: textAlign);
   }
 
-  AppTraceTone _networkTone(NetworkLog log) {
-    if (log.error != null ||
-        (log.statusCode != null && log.statusCode! >= 500)) {
-      return AppTraceTone.error;
+  Widget _buildEventBody(TraceEvent event) {
+    final p = widget.palette;
+    if (_selectedIndex == 1 && _showEventStack) {
+      return EventStackTab(stackTrace: event.stackTrace, palette: p);
     }
-    if (log.statusCode != null && log.statusCode! >= 400) {
-      return AppTraceTone.warning;
-    }
-    if (log.statusCode != null &&
-        log.statusCode! >= 200 &&
-        log.statusCode! < 300) {
-      return AppTraceTone.success;
-    }
-    return AppTraceTone.info;
+    return EventSummaryTab(event: event, palette: p);
   }
 }

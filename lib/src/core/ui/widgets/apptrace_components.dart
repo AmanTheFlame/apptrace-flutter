@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../theme/apptrace_theme.dart';
+import 'common_badge.dart';
 
 /// Pill/rounded badge displaying a status code or event tag in a semantic tone.
+/// Matches Android `AppTraceToneBadge`, which renders through [CommonBadge].
 class AppTraceToneBadge extends StatelessWidget {
   final String label;
   final AppTraceTone tone;
@@ -19,22 +21,13 @@ class AppTraceToneBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: pill ? 8 : 7,
-        vertical: pill ? 3 : 3,
-      ),
-      decoration: BoxDecoration(
-        color: palette.toneBg(tone),
-        borderRadius: BorderRadius.circular(
-          pill ? 999 : AppTraceTokens.radiusSm,
-        ),
-      ),
-      child: Text(
-        label,
-        style: AppTraceTokens.labelSm(palette.toneFg(tone))
-            .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-      ),
+    final fg = palette.toneFg(tone);
+    return CommonBadge(
+      text: label,
+      contentColor: fg,
+      containerColor: palette.toneBg(tone),
+      borderColor: fg.withValues(alpha: 0.28),
+      radius: pill ? 999 : 4,
     );
   }
 }

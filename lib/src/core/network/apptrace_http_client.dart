@@ -19,7 +19,9 @@ class AppTraceHttpClient extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final method = request.method.toUpperCase();
     final url = request.url.toString();
-    final mock = _trace.mockStore.findMatch(method, url);
+    final mock = _trace.config.enabled
+        ? _trace.mockStore.findMatch(method, url)
+        : null;
     final shouldCapture = _trace.isCapturing;
 
     if (!shouldCapture && mock == null) {

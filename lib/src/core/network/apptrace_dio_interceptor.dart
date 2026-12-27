@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 
@@ -21,7 +22,9 @@ class AppTraceDioInterceptor extends Interceptor {
   ) async {
     final method = options.method.toUpperCase();
     final url = options.uri.toString();
-    final mock = _trace.mockStore.findMatch(method, url);
+    final mock = _trace.config.enabled
+        ? _trace.mockStore.findMatch(method, url)
+        : null;
 
     final shouldCapture = _trace.isCapturing;
     String? id;
@@ -191,12 +194,26 @@ class AppTraceDioInterceptor extends Interceptor {
           responseHeaders: _trace.config.sanitizeHeaders(headers),
           responseBody: _trace.config.sanitizeBody(body),
           responseSize: _estimateSize(body),
-          error: err.message ?? err.type.name,
+          error: friendlyErrorMessage(err),
           stackTrace: err.stackTrace.toString(),
         ),
       );
     }
     handler.next(err);
+  }
+
+  /// Maps Dio failures to the same user-facing messages as the Android interceptor.
+  static String friendlyErrorMessage(DioException err) {
+    switch (err.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+        return 'Request timed out';
+      case DioExceptionType.connectionError:
+        if (err.error is SocketException) return 'No internet connection';
+      default:
+    }
+    return err.message ?? err.type.name;
   }
 
   static Object _tryDecodeJson(String source) {

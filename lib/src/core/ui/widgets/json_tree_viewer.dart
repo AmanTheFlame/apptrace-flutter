@@ -3,10 +3,11 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../common/l10n/apptrace_strings.dart';
 import '../theme/apptrace_theme.dart';
 
 /// Interactive collapsible JSON tree card matching `apptrace-android`'s
-/// `PayloadBodyCard` + `JsonTreeNode`.
+/// `CommonJsonTreeView`.
 ///
 /// Automatically falls back to highlighted monospace text when [rawBody] is not
 /// valid JSON.
@@ -15,6 +16,7 @@ class AppTracePayloadBodyCard extends StatefulWidget {
   final String? rawBody;
   final String searchQuery;
   final AppTracePalette palette;
+  final AppTraceStrings? strings;
 
   const AppTracePayloadBodyCard({
     super.key,
@@ -22,6 +24,7 @@ class AppTracePayloadBodyCard extends StatefulWidget {
     required this.rawBody,
     required this.palette,
     this.searchQuery = '',
+    this.strings,
   });
 
   @override
@@ -30,7 +33,11 @@ class AppTracePayloadBodyCard extends StatefulWidget {
 }
 
 class _AppTracePayloadBodyCardState extends State<AppTracePayloadBodyCard> {
-  final Set<String> _collapsedPaths = <String>{};
+  static const int _nodeLimit = 50;
+  static const int _autoCollapseSize = 20;
+
+  /// User overrides keyed by node path. Absent entries use the default rule.
+  final Map<String, bool> _collapsedOverrides = <String, bool>{};
   Object? _parsedJson;
   String? _prettyJson;
   List<String> _containerPaths = const [];
@@ -45,19 +52,17 @@ class _AppTracePayloadBodyCardState extends State<AppTracePayloadBodyCard> {
   void didUpdateWidget(covariant AppTracePayloadBodyCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.rawBody != widget.rawBody) {
-      _collapsedPaths.clear();
+      _collapsedOverrides.clear();
       _parse();
     }
   }
 
   void _parse() {
     final raw = widget.rawBody?.trim();
-    if (raw == null || raw.isEmpty) {
-      _parsedJson = null;
-      _prettyJson = null;
-      _containerPaths = const [];
-      return;
-    }
+    _parsedJson = null;
+    _prettyJson = null;
+    _containerPaths = const [];
+    if (raw == null || raw.isEmpty) return;
     try {
       final decoded = jsonDecode(raw);
       if (decoded is Map || decoded is List) {
@@ -66,10 +71,6 @@ class _AppTracePayloadBodyCardState extends State<AppTracePayloadBodyCard> {
         final paths = <String>[];
         _collectPaths(decoded, r'$', paths);
         _containerPaths = paths;
-      } else {
-        _parsedJson = null;
-        _prettyJson = null;
-        _containerPaths = const [];
       }
     } catch (_) {
       _parsedJson = null;
@@ -79,15 +80,29 @@ class _AppTracePayloadBodyCardState extends State<AppTracePayloadBodyCard> {
   }
 
   void _collectPaths(Object? node, String path, List<String> out) {
-    if (node is Map) {
+    if (node is Map && node.isNotEmpty) {
       out.add(path);
       node.forEach((k, v) => _collectPaths(v, '$path.$k', out));
-    } else if (node is List) {
+    } else if (node is List && node.isNotEmpty) {
       out.add(path);
       for (var i = 0; i < node.length; i++) {
         _collectPaths(node[i], '$path[$i]', out);
       }
     }
+  }
+
+  /// Mirrors Android: containers larger than 20 entries, or non-empty
+  /// containers nested at depth 2 or deeper, start collapsed.
+  bool _isCollapsed(String path, int depth, int size) {
+    final override = _collapsedOverrides[path];
+    if (override != null) return override;
+    return size > _autoCollapseSize || (depth >= 2 && size > 0);
+  }
+
+  void _toggle(String path, int depth, int size) {
+    setState(() {
+      _collapsedOverrides[path] = !_isCollapsed(path, depth, size);
+    });
   }
 
   int _countMatches(String text, String query) {
@@ -103,9 +118,22 @@ class _AppTracePayloadBodyCardState extends State<AppTracePayloadBodyCard> {
     return count;
   }
 
+  void _toggleAll() {
+    final anyCollapsed = _collapsedOverrides.values.any((v) => v);
+    setState(() {
+      _collapsedOverrides.clear();
+      if (!anyCollapsed) {
+        for (final path in _containerPaths) {
+          if (path != r'$') _collapsedOverrides[path] = true;
+        }
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
+    final s = widget.strings ?? AppTraceStrings.english;
     final raw = widget.rawBody;
     final displayText = (raw == null || raw.trim().isEmpty)
         ? '[No body]'
@@ -116,7 +144,7 @@ class _AppTracePayloadBodyCardState extends State<AppTracePayloadBodyCard> {
         ? '${widget.title} · $matchCount match${matchCount == 1 ? '' : 'es'}'
         : widget.title;
     final hasCollapsible = _parsedJson != null && _containerPaths.length > 1;
-    final anyCollapsed = _collapsedPaths.isNotEmpty;
+    final anyCollapsed = _collapsedOverrides.values.any((v) => v);
 
     return Container(
       decoration: BoxDecoration(
@@ -141,30 +169,20 @@ class _AppTracePayloadBodyCardState extends State<AppTracePayloadBodyCard> {
                   IconButton(
                     visualDensity: VisualDensity.compact,
                     iconSize: 18,
-                    tooltip: anyCollapsed ? 'Expand all' : 'Collapse all',
+                    tooltip: anyCollapsed ? s.jsonExpandAll : s.jsonCollapseAll,
                     icon: Icon(
                       anyCollapsed
                           ? Icons.unfold_more_rounded
                           : Icons.unfold_less_rounded,
                       color: p.onSurfaceVariant,
                     ),
-                    onPressed: () {
-                      setState(() {
-                        if (anyCollapsed) {
-                          _collapsedPaths.clear();
-                        } else {
-                          for (final path in _containerPaths) {
-                            if (path != r'$') _collapsedPaths.add(path);
-                          }
-                        }
-                      });
-                    },
+                    onPressed: _toggleAll,
                   ),
                 if (raw != null && raw.trim().isNotEmpty)
                   IconButton(
                     visualDensity: VisualDensity.compact,
                     iconSize: 17,
-                    tooltip: 'Copy body',
+                    tooltip: widget.title,
                     icon: Icon(Icons.copy, color: p.primary),
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: displayText));
@@ -172,7 +190,7 @@ class _AppTracePayloadBodyCardState extends State<AppTracePayloadBodyCard> {
                         ..hideCurrentSnackBar()
                         ..showSnackBar(
                           SnackBar(
-                            content: Text('${widget.title} copied'),
+                            content: Text(s.copiedToClipboard(widget.title)),
                             duration: const Duration(seconds: 2),
                             behavior: SnackBarBehavior.floating,
                           ),
@@ -202,16 +220,10 @@ class _AppTracePayloadBodyCardState extends State<AppTracePayloadBodyCard> {
                         value: _parsedJson,
                         path: r'$',
                         depth: 0,
-                        isLast: true,
                       ),
                     )
                   : SelectableText.rich(
-                      _highlightedSpan(
-                        displayText,
-                        p.onSurface,
-                        query,
-                        p,
-                      ),
+                      _highlightedSpan(displayText, p.onSurface, query, p),
                       style: AppTraceTokens.monoSm(p.onSurface),
                     ),
             ),
@@ -227,210 +239,119 @@ class _AppTracePayloadBodyCardState extends State<AppTracePayloadBodyCard> {
     required Object? value,
     required String path,
     required int depth,
-    required bool isLast,
   }) {
     final indent = depth * 14.0;
-    final comma = isLast ? '' : ',';
     final query = widget.searchQuery.trim();
 
-    if (value is Map) {
-      final isEmpty = value.isEmpty;
-      final isCollapsed = _collapsedPaths.contains(path);
-      final count = value.length;
-      final summary = count == 1 ? '1 key' : '$count keys';
-      final entries = value.entries.toList(growable: false);
+    if (value is Map || value is List) {
+      final isMap = value is Map;
+      final List<MapEntry<String?, Object?>> entries = switch (value) {
+        final Map<Object?, Object?> m => m.entries
+            .map((e) => MapEntry<String?, Object?>(e.key.toString(), e.value))
+            .toList(growable: false),
+        final List<Object?> l => [
+          for (final item in l) MapEntry<String?, Object?>(null, item),
+        ],
+        _ => const <MapEntry<String?, Object?>>[],
+      };
+      final size = entries.length;
+      final open = isMap ? '{' : '[';
+      final close = isMap ? '}' : ']';
+      final isCollapsed = _isCollapsed(path, depth, size);
+      final summary = isMap ? '$size keys' : '$size items';
+      final collapsedText = isMap ? '{ $summary }' : '[ $summary ]';
+      final headerStyle = AppTraceTokens.monoSm(p.onSurface);
+      final keyPrefix = keyName == null
+          ? null
+          : _highlightedSpan('"$keyName"', p.primary, query, p, bold: true);
 
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          InkWell(
-            onTap: isEmpty
-                ? null
-                : () => setState(() {
-                    if (isCollapsed) {
-                      _collapsedPaths.remove(path);
-                    } else {
-                      _collapsedPaths.add(path);
-                    }
-                  }),
-            child: Padding(
-              padding: EdgeInsets.only(left: indent, top: 1, bottom: 1),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (!isEmpty)
-                    Icon(
-                      isCollapsed
-                          ? Icons.keyboard_arrow_right_rounded
-                          : Icons.keyboard_arrow_down_rounded,
-                      size: 16,
-                      color: p.onSurfaceVariant,
-                    )
-                  else
-                    const SizedBox(width: 16),
-                  Expanded(
-                    child: Text.rich(
-                      TextSpan(
-                        style: AppTraceTokens.monoSm(p.onSurfaceVariant),
-                        children: [
-                          if (keyName != null) ...[
-                            _highlightedSpan(
-                              '"$keyName"',
-                              p.primary,
-                              query,
-                              p,
-                              bold: true,
-                            ),
-                            const TextSpan(text: ': '),
-                          ],
-                          TextSpan(
-                            text: isEmpty
-                                ? '{}$comma'
-                                : isCollapsed
-                                ? '{ … $summary }$comma'
-                                : '{',
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+      final children = <Widget>[];
+      if (!isCollapsed) {
+        final shown = size > _nodeLimit
+            ? entries.sublist(0, _nodeLimit)
+            : entries;
+        for (var i = 0; i < shown.length; i++) {
+          final entry = shown[i];
+          final childPath = isMap ? '$path.${entry.key}' : '$path[$i]';
+          children.add(
+            _buildNode(
+              p: p,
+              keyName: entry.key,
+              value: entry.value,
+              path: childPath,
+              depth: depth + 1,
+            ),
+          );
+        }
+        if (size > _nodeLimit) {
+          final more = size - _nodeLimit;
+          children.add(
+            Padding(
+              padding: EdgeInsets.only(left: indent + 14),
+              child: Text(
+                isMap ? '… ($more more keys)' : '… ($more more items)',
+                style: AppTraceTokens.monoSm(p.onSurfaceVariant)
+                    .copyWith(fontSize: 11),
               ),
+            ),
+          );
+        }
+        children.add(
+          Padding(
+            padding: EdgeInsets.only(left: indent),
+            child: Text(
+              close,
+              style: AppTraceTokens.monoMd(p.onSurfaceVariant),
             ),
           ),
-          if (!isEmpty && !isCollapsed) ...[
-            for (var i = 0; i < entries.length; i++)
-              _buildNode(
-                p: p,
-                keyName: entries[i].key.toString(),
-                value: entries[i].value,
-                path: '$path.${entries[i].key}',
-                depth: depth + 1,
-                isLast: i == entries.length - 1,
-              ),
-            Padding(
-              padding: EdgeInsets.only(left: indent + 16),
-              child: Text(
-                '}$comma',
-                style: AppTraceTokens.monoSm(p.onSurfaceVariant),
-              ),
-            ),
+        );
+      }
+
+      final headerText = TextSpan(
+        style: headerStyle,
+        children: [
+          if (keyPrefix != null) ...[
+            keyPrefix,
+            const TextSpan(text: ': '),
           ],
+          TextSpan(text: isCollapsed ? collapsedText : open),
         ],
       );
-    }
-
-    if (value is List) {
-      final isEmpty = value.isEmpty;
-      final isCollapsed = _collapsedPaths.contains(path);
-      final count = value.length;
-      final summary = count == 1 ? '1 item' : '$count items';
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           InkWell(
-            onTap: isEmpty
-                ? null
-                : () => setState(() {
-                    if (isCollapsed) {
-                      _collapsedPaths.remove(path);
-                    } else {
-                      _collapsedPaths.add(path);
-                    }
-                  }),
+            onTap: () => _toggle(path, depth, size),
             child: Padding(
-              padding: EdgeInsets.only(left: indent, top: 1, bottom: 1),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (!isEmpty)
-                    Icon(
-                      isCollapsed
-                          ? Icons.keyboard_arrow_right_rounded
-                          : Icons.keyboard_arrow_down_rounded,
-                      size: 16,
-                      color: p.onSurfaceVariant,
-                    )
-                  else
-                    const SizedBox(width: 16),
-                  Expanded(
-                    child: Text.rich(
-                      TextSpan(
-                        style: AppTraceTokens.monoSm(p.onSurfaceVariant),
-                        children: [
-                          if (keyName != null) ...[
-                            _highlightedSpan(
-                              '"$keyName"',
-                              p.primary,
-                              query,
-                              p,
-                              bold: true,
-                            ),
-                            const TextSpan(text: ': '),
-                          ],
-                          TextSpan(
-                            text: isEmpty
-                                ? '[]$comma'
-                                : isCollapsed
-                                ? '[ … $summary ]$comma'
-                                : '[',
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+              padding: EdgeInsets.only(left: indent),
+              child: Text.rich(headerText),
             ),
           ),
-          if (!isEmpty && !isCollapsed) ...[
-            for (var i = 0; i < value.length; i++)
-              _buildNode(
-                p: p,
-                keyName: null,
-                value: value[i],
-                path: '$path[$i]',
-                depth: depth + 1,
-                isLast: i == value.length - 1,
-              ),
-            Padding(
-              padding: EdgeInsets.only(left: indent + 16),
-              child: Text(
-                ']$comma',
-                style: AppTraceTokens.monoSm(p.onSurfaceVariant),
-              ),
-            ),
-          ],
+          ...children,
         ],
       );
     }
 
     final (formatted, color) = switch (value) {
       null => ('null', p.onSurfaceVariant),
-      bool _ => (value.toString(), p.warning),
-      num _ => (value.toString(), p.info),
-      String _ => ('"$value"', p.success),
+      bool() => (value.toString(), p.info),
+      num() => (value.toString(), p.warning),
+      String() => (jsonEncode(value), p.success),
       _ => (value.toString(), p.onSurface),
     };
 
     return Padding(
-      padding: EdgeInsets.only(left: indent + 16, top: 1, bottom: 1),
+      padding: EdgeInsets.only(left: indent),
       child: Text.rich(
         TextSpan(
-          style: AppTraceTokens.monoSm(p.onSurfaceVariant),
+          style: AppTraceTokens.monoMd(p.onSurfaceVariant),
           children: [
             if (keyName != null) ...[
-              _highlightedSpan(
-                '"$keyName"',
-                p.primary,
-                query,
-                p,
-                bold: true,
-              ),
+              _highlightedSpan('"$keyName"', p.primary, query, p, bold: true),
               const TextSpan(text: ': '),
             ],
-            _highlightedSpan('$formatted$comma', color, query, p),
+            _highlightedSpan(formatted, color, query, p),
           ],
         ),
       ),

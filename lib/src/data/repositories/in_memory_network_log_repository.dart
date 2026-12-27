@@ -1,19 +1,40 @@
 import 'dart:async';
 
+import 'package:apptrace_flutter/src/data/storage/network_log_storage.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 
-/// Default in-memory ring-buffer implementation of [NetworkLogRepository].
-///
-/// Works identically across Android, iOS, Web, and desktop without platform plugins.
+/// Default ring-buffer implementation of [NetworkLogRepository]. When a
+/// [NetworkLogStorage] is supplied, changes are persisted with a 250 ms debounce.
 class AppTraceStore implements NetworkLogRepository {
+  static const Duration _saveDebounce = Duration(milliseconds: 250);
+
   int _maxLogs;
+  NetworkLogStorage? _storage;
   final List<NetworkLog> _logs = <NetworkLog>[];
+  Timer? _saveTimer;
   final StreamController<List<NetworkLog>> _controller =
       StreamController<List<NetworkLog>>.broadcast();
 
-  AppTraceStore({int maxLogs = 300})
-    // ignore: prefer_initializing_formals
-    : _maxLogs = maxLogs;
+  AppTraceStore({int maxLogs = 500, NetworkLogStorage? storage})
+    : _maxLogs = maxLogs,
+      _storage = storage;
+
+  /// Attaches persistent storage to the network log buffer, then loads saved logs.
+  Future<void> attachStorage(NetworkLogStorage storage) async {
+    _storage = storage;
+    await restore();
+  }
+
+  /// Loads persisted logs (bodies stripped) into the ring buffer.
+  Future<void> restore() async {
+    final storage = _storage;
+    if (storage == null) return;
+    final loaded = await storage.load();
+    _logs
+      ..clear()
+      ..addAll(loaded.take(_maxLogs));
+    _emit(persist: false);
+  }
 
   @override
   int get maxLogs => _maxLogs;
@@ -97,14 +118,34 @@ class AppTraceStore implements NetworkLogRepository {
     _emit();
   }
 
-  void _emit() {
+  void _emit({bool persist = true}) {
     if (!_controller.isClosed) {
       _controller.add(logs);
     }
+    if (persist) _scheduleSave();
+  }
+
+  void _scheduleSave() {
+    final storage = _storage;
+    if (storage == null) return;
+    _saveTimer?.cancel();
+    _saveTimer = Timer(_saveDebounce, () {
+      _saveTimer = null;
+      storage.save(List<NetworkLog>.of(_logs));
+    });
   }
 
   @override
-  Future<void> dispose() => _controller.close();
+  Future<void> dispose() async {
+    final pending = _saveTimer;
+    final storage = _storage;
+    if (pending != null && storage != null) {
+      pending.cancel();
+      _saveTimer = null;
+      await storage.save(List<NetworkLog>.of(_logs));
+    }
+    await _controller.close();
+  }
 }
 
 /// Alias highlighting the Clean Architecture data-layer naming.

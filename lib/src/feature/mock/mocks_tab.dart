@@ -1,19 +1,24 @@
+import 'package:apptrace_flutter/src/core/common/apptrace_core_common.dart';
+import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
+import 'package:apptrace_flutter/src/data/di/apptrace_providers.dart';
+import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:apptrace_flutter/src/core/common/apptrace_core_common.dart';
-import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
-import 'package:apptrace_flutter/src/data/apptrace_data.dart';
-import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
-
-import 'add_mock_rule_sheet.dart';
+import 'mock_conflict_flow.dart';
+import 'mock_endpoint_grouping.dart';
+import 'mock_rule_editor_screen.dart';
+import 'mock_rule_group_card.dart';
+import 'mock_rule_row.dart';
+import 'mock_strings.dart';
+import 'mocks_tab_notifier.dart';
 
 /// API Mocks tab matching `apptrace-android` 1:1:
 /// - Endpoint-grouped collapsible cards (collapsed by default; expanded when active)
 /// - Strictly one active mock per endpoint path regardless of HTTP method
-/// - Long-press multi-select with single `All`/`Clear` toggle (group-scoped),
-///   `Delete` confirmation warning bottom sheet, and back-press to exit selection mode.
-class AppTraceMocksTab extends ConsumerStatefulWidget {
+/// - Long-press multi-select with a selection bar, Delete confirmation, and
+///   back-press to exit selection mode.
+class AppTraceMocksTab extends ConsumerWidget {
   final AppTracePalette palette;
   final List<MockRule> rules;
   final EdgeInsetsGeometry? padding;
@@ -28,242 +33,105 @@ class AppTraceMocksTab extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<AppTraceMocksTab> createState() => _AppTraceMocksTabState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = palette;
+    final tabState = ref.watch(mocksTabProvider);
+    final tab = ref.read(mocksTabProvider.notifier);
+    final actions = ref.read(mocksActionsProvider);
+    final selected = tabState.selectedIds;
+    final allIds = rules.map((rule) => rule.id).toSet();
+    final groups = groupRulesByEndpoint(rules);
+    final activeCount = activeMockCount(rules);
+    final isSelecting = tabState.isSelecting;
 
-class _AppTraceMocksTabState extends ConsumerState<AppTraceMocksTab> {
-  final Map<String, bool> _expandedOverrides = {};
-  Set<String> _selectedIds = {};
+    ref.listen(mockRulesProvider, (_, next) {
+      final latest = next.value;
+      if (latest == null) return;
+      tab.pruneStale(latest.map((rule) => rule.id).toSet());
+    });
 
-  bool get _inSelectionMode => _selectedIds.isNotEmpty;
-
-  @override
-  void didUpdateWidget(covariant AppTraceMocksTab oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (_selectedIds.isNotEmpty) {
-      final validIds = widget.rules.map((r) => r.id).toSet();
-      final pruned = _selectedIds.intersection(validIds);
-      if (pruned.length != _selectedIds.length) {
-        _selectedIds = pruned;
+    Future<void> onSwitch(MockRule rule, bool wantEnabled) async {
+      if (!wantEnabled) {
+        actions.onEvent(ToggleRuleEvent(rule.id));
+        return;
       }
+      final proceed = await confirmMockActivation(
+        context,
+        target: rule,
+        allRules: rules,
+        palette: p,
+        disableRule: ref.read(mockRulesControllerProvider).upsert,
+      );
+      if (proceed) actions.onEvent(ToggleRuleEvent(rule.id));
     }
-  }
 
-  List<List<MockRule>> _groupByEndpoint(List<MockRule> rules) {
-    final map = <String, List<MockRule>>{};
-    for (final rule in rules) {
-      final key = rule.pathPattern.trim().toLowerCase();
-      map.putIfAbsent(key, () => []).add(rule);
-    }
-    return map.values.toList(growable: false);
-  }
-
-  Future<void> _openMockSheet({MockRule? existing}) async {
-    final rule = await showAddMockRuleSheet(
-      context,
-      palette: widget.palette,
-      initial: existing,
-      allRules: widget.rules,
-    );
-    if (rule != null && mounted) {
-      final controller = ref.read(mockRulesControllerProvider);
-      if (rule.enabled) {
-        final conflicts = MockRule.findConflictingActive(rule, widget.rules);
-        for (final active in conflicts) {
-          controller.toggle(active.id);
-        }
+    Future<void> deleteSelected() async {
+      final count = selected.length;
+      if (count == 0) return;
+      final confirmed = await showDeleteConfirmBottomSheet(
+        context,
+        title: MockStrings.format(MockStrings.deleteTitle, [count]),
+        message: MockStrings.deleteMessage,
+        palette: p,
+      );
+      if (confirmed != true) return;
+      for (final id in selected) {
+        actions.onEvent(DeleteRuleEvent(id));
       }
-      controller.upsert(rule);
+      tab.clearSelection();
     }
-  }
 
-  Future<void> _handleToggleRule(MockRule rule, bool wantEnabled) async {
-    final controller = ref.read(mockRulesControllerProvider);
-    if (!wantEnabled) {
-      controller.toggle(rule.id);
-      return;
-    }
-    final conflicts = MockRule.findConflictingActive(rule, widget.rules);
-    if (conflicts.isEmpty) {
-      controller.toggle(rule.id);
-      return;
-    }
-    final confirmed = await showMockConflictBottomSheet(
-      context,
-      targetRule: rule,
-      conflictingRules: conflicts,
-      palette: widget.palette,
-    );
-    if (confirmed == true && mounted) {
-      for (final active in conflicts) {
-        controller.toggle(active.id);
-      }
-      controller.toggle(rule.id);
-    }
-  }
-
-  Future<void> _confirmDeleteSelected() async {
-    final count = _selectedIds.length;
-    if (count == 0) return;
-    final confirmed = await showDeleteConfirmBottomSheet(
-      context,
-      title: 'Delete $count mock ${count == 1 ? 'rule' : 'rules'}?',
-      message:
-          'This will permanently remove the selected mock ${count == 1 ? 'rule' : 'rules'}.',
-      palette: widget.palette,
-    );
-    if (confirmed == true && mounted) {
-      final controller = ref.read(mockRulesControllerProvider);
-      for (final id in _selectedIds) {
-        controller.remove(id);
-      }
-      setState(() => _selectedIds = {});
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = widget.palette;
-    final s = widget.strings;
-    final rules = widget.rules;
-    final groups = _groupByEndpoint(rules);
-    final activeCount = rules.where((r) => r.enabled).length;
-    final dividerColor = p.outlineVariant.withValues(alpha: 0.6);
-
-    final activeGroupIds = groups
-        .where((g) => g.any((r) => _selectedIds.contains(r.id)))
-        .expand((g) => g.map((r) => r.id))
-        .toSet();
-    final allInGroupSelected =
-        activeGroupIds.isNotEmpty && _selectedIds.containsAll(activeGroupIds);
+    final summaryTitle = activeCount > 0
+        ? MockStrings.format(MockStrings.activeSummary, [
+            activeCount,
+            rules.length,
+          ])
+        : MockStrings.format(MockStrings.ruleCount, [rules.length]);
 
     return PopScope(
-      canPop: !_inSelectionMode,
+      canPop: !isSelecting,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _inSelectionMode) {
-          setState(() => _selectedIds = {});
-        }
+        if (!didPop) tab.clearSelection();
       },
       child: ColoredBox(
         color: p.surface,
         child: ListView(
-          padding: widget.padding ?? const EdgeInsets.only(bottom: 24),
+          padding: padding ?? const EdgeInsets.only(bottom: 24),
           children: [
-            // Summary or selection bar
-            Container(
-              color: p.surfaceContainerLow,
-              padding: EdgeInsets.symmetric(
-                horizontal: AppTraceTokens.gutterLg,
-                vertical: _inSelectionMode ? 6 : 10,
-              ),
-              child: _inSelectionMode
-                  ? Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '${_selectedIds.length} selected',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: p.primary,
-                          ),
-                        ),
-                        Row(
-                          children: [
-                            TextButton(
-                              onPressed: () {
-                                setState(() {
-                                  _selectedIds = allInGroupSelected
-                                      ? {}
-                                      : activeGroupIds;
-                                });
-                              },
-                              style: TextButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              child: Text(
-                                allInGroupSelected ? 'Clear' : 'All',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: allInGroupSelected
-                                      ? p.onSurfaceVariant
-                                      : p.primary,
-                                ),
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: _confirmDeleteSelected,
-                              style: TextButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              child: Text(
-                                'Delete',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: p.error,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    )
-                  : Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '$activeCount active • ${rules.length} rules',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: p.onSurfaceVariant,
-                          ),
-                        ),
-                        TextButton.icon(
-                          onPressed: () => _openMockSheet(),
-                          icon: Icon(
-                            Icons.add_rounded,
-                            size: 16,
-                            color: p.primary,
-                          ),
-                          label: Text(
-                            s.newRule,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: p.primary,
-                            ),
-                          ),
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                        ),
-                      ],
+            if (isSelecting)
+              CommonSelectionBar(
+                selectedCount: selected.length,
+                allSelected:
+                    allIds.isNotEmpty && selected.containsAll(allIds),
+                palette: p,
+                strings: strings,
+                onToggleSelectAll: () => tab.toggleSelectAll(allIds),
+                onDeleteClick: deleteSelected,
+              )
+            else
+              CommonSummaryBar(
+                title: summaryTitle,
+                palette: p,
+                trailing: [
+                  TextButton.icon(
+                    onPressed: () => openMockRuleEditor(context, palette: p),
+                    icon: Icon(Icons.add_rounded, size: 16, color: p.primary),
+                    label: Text(
+                      MockStrings.newRule,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: p.primary,
+                      ),
                     ),
-            ),
-            Divider(height: 1, color: dividerColor),
+                  ),
+                ],
+              ),
             if (groups.isEmpty)
               CommonEmptyState(
                 icon: Icons.science_rounded,
-                title: s.noMockRules,
-                subtitle: s.noMockRulesHint,
+                title: MockStrings.emptyTitle,
+                subtitle: MockStrings.emptySubtitle,
                 palette: p,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 24,
@@ -271,174 +139,80 @@ class _AppTraceMocksTabState extends ConsumerState<AppTraceMocksTab> {
                 ),
               )
             else
-              for (final group in groups) _buildEndpointCard(p, group),
+              for (final entry in groups.entries)
+                _endpointCard(
+                  context: context,
+                  ref: ref,
+                  endpointKey: entry.key,
+                  groupRules: entry.value,
+                  expandedOverride: tabState.expandedOverrides[entry.key],
+                  selected: selected,
+                  onSwitch: onSwitch,
+                ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildEndpointCard(AppTracePalette p, List<MockRule> group) {
-    final groupKey = group.first.pathPattern.trim().toLowerCase();
-    final endpointPath = group.first.pathPattern.trim();
-    final groupActiveCount = group.where((r) => r.enabled).length;
-    final hasActiveRule = groupActiveCount > 0;
-    final isExpanded = _expandedOverrides[groupKey] ?? hasActiveRule;
+  Widget _endpointCard({
+    required BuildContext context,
+    required WidgetRef ref,
+    required String endpointKey,
+    required List<MockRule> groupRules,
+    required bool? expandedOverride,
+    required Set<String> selected,
+    required Future<void> Function(MockRule rule, bool wantEnabled) onSwitch,
+  }) {
+    final hasActive = activeMockCount(groupRules) > 0;
+    final expanded = expandedOverride ?? hasActive;
+    final tab = ref.read(mocksTabProvider.notifier);
 
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: hasActiveRule
-              ? p.primary.withValues(alpha: 0.45)
-              : p.outlineVariant.withValues(alpha: 0.7),
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: MockRuleGroupCard(
+        palette: palette,
+        endpointPath: groupRules.first.pathPattern.trim(),
+        rules: groupRules,
+        expanded: expanded,
+        onToggle: () => tab.setExpanded(endpointKey, !expanded),
         children: [
-          InkWell(
-            onTap: () {
-              setState(() => _expandedOverrides[groupKey] = !isExpanded);
-            },
-            child: Container(
-              color: p.surfaceContainerLow,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      endpointPath,
-                      style: AppTraceTokens.monoMd(
-                        p.onSurface,
-                      ).copyWith(fontWeight: FontWeight.w600),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    hasActiveRule
-                        ? '$groupActiveCount active • ${group.length}'
-                        : '${group.length} ${group.length == 1 ? 'rule' : 'rules'}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: hasActiveRule ? p.primary : p.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    isExpanded
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                    size: 18,
-                    color: p.onSurfaceVariant,
-                  ),
-                ],
+          for (var i = 0; i < groupRules.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                color: palette.outlineVariant.withValues(alpha: 0.5),
               ),
-            ),
-          ),
-          if (isExpanded) ...[
-            Divider(height: 1, color: p.outlineVariant.withValues(alpha: 0.6)),
-            for (var i = 0; i < group.length; i++) ...[
-              if (i > 0)
-                Divider(
-                  height: 1,
-                  color: p.outlineVariant.withValues(alpha: 0.5),
-                ),
-              _buildMockRow(p, group[i]),
-            ],
+            _ruleRow(context, ref, groupRules[i], selected, onSwitch),
           ],
         ],
       ),
     );
   }
 
-  Widget _buildMockRow(AppTracePalette p, MockRule rule) {
-    final isSelected = _selectedIds.contains(rule.id);
-    final statusColor = !rule.enabled
-        ? p.onSurfaceVariant
-        : rule.statusCode >= 500
-        ? p.error
-        : rule.statusCode >= 400
-        ? p.warning
-        : p.success;
-    final bgColor = isSelected
-        ? p.primary.withValues(alpha: p.isDark ? 0.22 : 0.10)
-        : rule.enabled
-        ? p.surface
-        : p.surface.withValues(alpha: 0.6);
+  Widget _ruleRow(
+    BuildContext context,
+    WidgetRef ref,
+    MockRule rule,
+    Set<String> selected,
+    Future<void> Function(MockRule rule, bool wantEnabled) onSwitch,
+  ) {
+    final tab = ref.read(mocksTabProvider.notifier);
+    final isSelecting = selected.isNotEmpty;
 
-    void toggleSelection() {
-      setState(() {
-        final next = Set<String>.from(_selectedIds);
-        if (!next.add(rule.id)) next.remove(rule.id);
-        _selectedIds = next;
-      });
-    }
-
-    return ColoredBox(
-      color: bgColor,
-      child: InkWell(
-        onTap: () {
-          if (_inSelectionMode) {
-            toggleSelection();
-          } else {
-            _openMockSheet(existing: rule);
-          }
-        },
-        onLongPress: toggleSelection,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 40,
-                child: Text(
-                  '${rule.statusCode}',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: statusColor,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      rule.method.toUpperCase(),
-                      style: AppTraceTokens.monoMd(
-                        rule.enabled && rule.statusCode >= 400
-                            ? statusColor
-                            : p.onSurface,
-                      ).copyWith(fontWeight: FontWeight.w600),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Delay ${rule.delayMs} ms • ${AppTraceFormat.bytes(rule.responseBody.length)} • ${rule.enabled ? 'Active' : 'Paused'}',
-                      style: AppTraceTokens.bodySm(p.onSurfaceVariant),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              AppTraceSwitch(
-                value: rule.enabled,
-                palette: p,
-                onChanged: (next) => _handleToggleRule(rule, next),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return MockRuleRow(
+      rule: rule,
+      palette: palette,
+      selected: selected.contains(rule.id),
+      onTap: () {
+        if (isSelecting) {
+          tab.toggleSelection(rule.id);
+        } else {
+          openMockRuleEditor(context, palette: palette, existingRule: rule);
+        }
+      },
+      onLongPress: () => tab.toggleSelection(rule.id),
+      onToggle: (next) => onSwitch(rule, next),
     );
   }
 }

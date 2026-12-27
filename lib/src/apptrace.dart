@@ -17,8 +17,25 @@ class AppTrace {
   AppTrace._();
 
   /// Initializes or updates [AppTrace] configuration.
-  static void init({AppTraceConfig config = const AppTraceConfig()}) =>
-      AppTraceCore.init(config: config);
+  ///
+  /// [enableCrashHandler] records uncaught Flutter and platform errors;
+  /// [enableAnrWatchdog] records UI-isolate stalls over the configured ANR
+  /// threshold. Both default to `true`, matching Android.
+  static void init({
+    AppTraceConfig config = const AppTraceConfig(),
+    bool enableCrashHandler = true,
+    bool enableAnrWatchdog = true,
+  }) => AppTraceCore.init(
+    config: config,
+    enableCrashHandler: enableCrashHandler,
+    enableAnrWatchdog: enableAnrWatchdog,
+  );
+
+  /// Removes the crash hook and stops the ANR watchdog.
+  static Future<void> shutdown() => AppTraceCore.shutdown();
+
+  /// Re-scans local preferences and registers them as DB tables.
+  static Future<void> refreshDbTables() => AppTraceCore.refreshDbTables();
 
   /// Updates the live configuration using [transform].
   static void updateConfig(

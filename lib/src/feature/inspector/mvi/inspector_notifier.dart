@@ -44,9 +44,14 @@ class InspectorNotifier extends Notifier<InspectorState> {
     final useCases = ref.read(inspectorUseCasesProvider);
     switch (intent) {
       case SelectHubTab(:final index):
-        state = state.copyWith(activeHubTab: index);
+        state = state.copyWith(activeHubTab: index.clamp(0, 4));
       case SelectFeedPage(:final pageIndex):
-        state = state.copyWith(activeFeedPageIndex: pageIndex);
+        state = state.copyWith(
+          activeFeedPageIndex: pageIndex.clamp(
+            0,
+            InspectorState.feedPages.length - 1,
+          ),
+        );
       case SelectDbTab(:final index):
         state = state.copyWith(activeDbTab: index.clamp(0, 1));
       case SelectNetworkDetailTab(:final logId, :final tabIndex):

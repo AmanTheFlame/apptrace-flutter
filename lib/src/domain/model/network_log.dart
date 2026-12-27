@@ -34,6 +34,11 @@ class NetworkLog {
   final String? stackTrace;
   final bool isMocked;
   final String? mockRuleId;
+  final String? protocol;
+  final String? tlsVersion;
+  final String? cipherSuite;
+  final bool isCached;
+  final DateTime? cachedFrom;
 
   const NetworkLog({
     required this.id,
@@ -53,7 +58,72 @@ class NetworkLog {
     this.stackTrace,
     this.isMocked = false,
     this.mockRuleId,
+    this.protocol,
+    this.tlsVersion,
+    this.cipherSuite,
+    this.isCached = false,
+    this.cachedFrom,
   });
+
+  factory NetworkLog.fromJson(Map<String, dynamic> json) {
+    return NetworkLog(
+      id: json['id'] as String,
+      method: json['method'] as String,
+      url: json['url'] as String,
+      requestTime: DateTime.fromMillisecondsSinceEpoch(
+        json['requestTimeMillis'] as int,
+      ),
+      requestHeaders: _stringMap(json['requestHeaders']),
+      requestBody: json['requestBody'],
+      requestSize: json['requestSize'] as int?,
+      statusCode: json['statusCode'] as int?,
+      statusMessage: json['statusMessage'] as String?,
+      responseTime: _millis(json['responseTimeMillis']),
+      responseHeaders: _stringMap(json['responseHeaders']),
+      responseBody: json['responseBody'],
+      responseSize: json['responseSize'] as int?,
+      error: json['error'] as String?,
+      stackTrace: json['stackTrace'] as String?,
+      isMocked: json['isMocked'] as bool? ?? false,
+      mockRuleId: json['mockRuleId'] as String?,
+      protocol: json['protocol'] as String?,
+      tlsVersion: json['tlsVersion'] as String?,
+      cipherSuite: json['cipherSuite'] as String?,
+      isCached: json['isCached'] as bool? ?? false,
+      cachedFrom: _millis(json['cachedFromMillis']),
+    );
+  }
+
+  /// Serializes everything except bodies, which are stored separately.
+  Map<String, dynamic> toJson({bool includeBodies = true}) {
+    return {
+      'id': id,
+      'method': method,
+      'url': url,
+      'requestTimeMillis': requestTime.millisecondsSinceEpoch,
+      'requestHeaders': requestHeaders,
+      if (includeBodies) 'requestBody': requestBody,
+      'requestSize': requestSize,
+      'statusCode': statusCode,
+      'statusMessage': statusMessage,
+      'responseTimeMillis': responseTime?.millisecondsSinceEpoch,
+      'responseHeaders': responseHeaders,
+      if (includeBodies) 'responseBody': responseBody,
+      'responseSize': responseSize,
+      'error': error,
+      'stackTrace': stackTrace,
+      'isMocked': isMocked,
+      'mockRuleId': mockRuleId,
+      'protocol': protocol,
+      'tlsVersion': tlsVersion,
+      'cipherSuite': cipherSuite,
+      'isCached': isCached,
+      'cachedFromMillis': cachedFrom?.millisecondsSinceEpoch,
+    };
+  }
+
+  /// Request plus response payload size in bytes. Android equivalent: `totalSizeBytes`.
+  int get totalSizeBytes => (requestSize ?? 0) + (responseSize ?? 0);
 
   Uri? get uri => Uri.tryParse(url);
 
@@ -118,6 +188,11 @@ class NetworkLog {
     String? stackTrace,
     bool? isMocked,
     String? mockRuleId,
+    String? protocol,
+    String? tlsVersion,
+    String? cipherSuite,
+    bool? isCached,
+    DateTime? cachedFrom,
   }) {
     return NetworkLog(
       id: id ?? this.id,
@@ -137,8 +212,21 @@ class NetworkLog {
       stackTrace: stackTrace ?? this.stackTrace,
       isMocked: isMocked ?? this.isMocked,
       mockRuleId: mockRuleId ?? this.mockRuleId,
+      protocol: protocol ?? this.protocol,
+      tlsVersion: tlsVersion ?? this.tlsVersion,
+      cipherSuite: cipherSuite ?? this.cipherSuite,
+      isCached: isCached ?? this.isCached,
+      cachedFrom: cachedFrom ?? this.cachedFrom,
     );
   }
+
+  static Map<String, String> _stringMap(Object? raw) {
+    if (raw is! Map) return const {};
+    return raw.map((k, v) => MapEntry(k.toString(), v.toString()));
+  }
+
+  static DateTime? _millis(Object? value) =>
+      value is int ? DateTime.fromMillisecondsSinceEpoch(value) : null;
 
   static String? formatBody(Object? body) {
     if (body == null) return null;

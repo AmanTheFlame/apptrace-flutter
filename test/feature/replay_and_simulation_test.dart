@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:apptrace_flutter/apptrace_flutter.dart';
+import 'package:apptrace_flutter/src/feature/curl/apptrace_feature_curl.dart';
 
 void main() {
   group('ReplayEditSheet helpers', () {
@@ -92,23 +93,20 @@ invalid-line-without-colon
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
-            body: AppTraceCurlTab(
-              palette: AppTracePalette.light,
-              padding: EdgeInsets.all(16),
-            ),
+            body: CurlTab(palette: AppTracePalette.light),
           ),
         ),
       );
 
-      final btnFinder = find.widgetWithText(ElevatedButton, 'Send cURL');
-      expect(tester.widget<ElevatedButton>(btnFinder).onPressed, isNull);
+      final btnFinder = find.widgetWithText(CommonButton, 'Send cURL');
+      expect(tester.widget<CommonButton>(btnFinder).onClick, isNull);
 
       await tester.enterText(
         find.byType(TextField),
         'curl https://api.example.com/v1/health',
       );
       await tester.pump();
-      expect(tester.widget<ElevatedButton>(btnFinder).onPressed, isNotNull);
+      expect(tester.widget<CommonButton>(btnFinder).onClick, isNotNull);
     });
   });
 }

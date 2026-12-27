@@ -6,7 +6,7 @@ import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 import 'package:apptrace_flutter/src/data/apptrace_data.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 
-import 'add_mock_rule_sheet.dart';
+import 'mock_rule_editor_screen.dart';
 
 /// Compact inline endpoint Mock editor matching `apptrace-android`'s
 /// `DetailMockTabContent` 1:1:
@@ -233,33 +233,24 @@ class _AppTraceInlineMockEditorState extends State<AppTraceInlineMockEditor> {
 
   Future<void> _openEditorSheet({MockRule? existing}) async {
     final log = widget.log;
-    final draft =
-        existing ??
-        MockRule(
-          id: 'mock_${AppTraceCore.instance.nextId()}',
-          enabled: false,
-          method: log.method.toUpperCase(),
-          pathPattern: log.path.split('?').first,
-          statusCode: log.statusCode ?? 200,
-          responseBody: log.formattedResponseBody ?? '{\n  "mocked": true\n}',
-        );
-    final store = AppTraceCore.instance.mockStore;
-    final saved = await showAddMockRuleSheet(
+    final seed = existing == null
+        ? MockRule(
+            id: 'mock_${AppTraceCore.instance.nextId()}',
+            enabled: false,
+            method: log.method.toUpperCase(),
+            pathPattern: log.path.split('?').first,
+            statusCode: log.statusCode ?? 200,
+            responseBody:
+                log.formattedResponseBody ?? '{\n  "mocked": true\n}',
+          )
+        : null;
+    final saved = await openMockRuleEditor(
       context,
       palette: widget.palette,
-      initial: draft,
-      allRules: store.rules,
+      existingRule: existing,
+      draftSeed: seed,
     );
-    if (saved != null && mounted) {
-      if (saved.enabled) {
-        final conflicts = MockRule.findConflictingActive(saved, store.rules);
-        for (final active in conflicts) {
-          store.toggle(active.id);
-        }
-      }
-      store.upsert(saved);
-      setState(() {});
-    }
+    if (saved != null && mounted) setState(() {});
   }
 
   void _addHeaderRow() {

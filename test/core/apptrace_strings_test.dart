@@ -16,10 +16,11 @@ void main() {
       final s = AppTraceStrings.of(AppTraceLanguage.bangla);
       expect(s.language, AppTraceLanguage.bangla);
       expect(s.tabFeed, 'ফিড');
-      expect(s.tabMocks, 'মকস');
+      expect(s.tabMocks, 'মক');
       expect(s.tabSettings, 'সেটিংস');
       expect(s.live, 'লাইভ');
-      expect(s.mockEngineTitle, 'এপিআই মক ইঞ্জিন');
+      expect(s.mockEngineTitle, 'API মক ইঞ্জিন');
+      expect(s.languageTitle, 'ভাষা');
     });
 
     test('AppTraceSettings supports updating language', () {

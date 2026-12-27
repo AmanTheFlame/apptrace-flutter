@@ -19,6 +19,7 @@ class AppTraceMockStore implements MockRuleRepository {
 
   @override
   void add(MockRule rule) {
+    _rules.removeWhere((r) => r.id == rule.id);
     _rules.insert(0, rule);
     _emit();
   }

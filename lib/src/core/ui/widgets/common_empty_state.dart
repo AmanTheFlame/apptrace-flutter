@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../theme/apptrace_theme.dart';
+import 'common_card.dart';
 
-/// Shared empty state used across Feed, Mocks, DB/Prefs, Details, and DevTools.
+/// Port of `apptrace-android`'s `CommonEmptyState`: a centered card with an
+/// icon, a SemiBold title, and an optional subtitle.
 class CommonEmptyState extends StatelessWidget {
   final IconData icon;
   final String title;
-  final String? subtitle;
   final AppTracePalette palette;
+  final String? subtitle;
   final EdgeInsetsGeometry padding;
 
   const CommonEmptyState({
@@ -16,43 +18,48 @@ class CommonEmptyState extends StatelessWidget {
     required this.title,
     required this.palette,
     this.subtitle,
-    this.padding = const EdgeInsets.all(AppTraceTokens.gutterXl),
+    this.padding = const EdgeInsets.all(12),
   });
 
   @override
   Widget build(BuildContext context) {
+    final p = palette;
+    final sub = subtitle;
     return Padding(
       padding: padding,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              color: palette.surfaceContainerLow,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: palette.outlineVariant.withValues(alpha: 0.6),
+      child: Center(
+        child: CommonCard(
+          palette: p,
+          contentPadding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Icon(icon, size: 32, color: p.onSurfaceVariant),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: p.onSurface,
+                  ),
+                ),
               ),
-            ),
-            child: Icon(icon, size: 24, color: palette.onSurfaceVariant),
+              if (sub != null && sub.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    sub,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: p.onSurfaceVariant),
+                  ),
+                ),
+            ],
           ),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            style: AppTraceTokens.titleMd(palette.onSurface),
-            textAlign: TextAlign.center,
-          ),
-          if (subtitle != null && subtitle!.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(
-              subtitle!,
-              style: AppTraceTokens.bodySm(palette.onSurfaceVariant),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }

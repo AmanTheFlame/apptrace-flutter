@@ -1,36 +1,32 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 
-/// Full-screen DB Table / Preferences detail drill-down matching Android's
-/// `DbTableDetailScreen` with search, expandable row accordions, JSON copy,
-/// and inline JSON tree preview.
+import 'db_entry_row.dart';
+import 'db_table_logic.dart';
+
+/// Shows the rows of one table (or one preference store) with search and
+/// accordion expansion. Store/reveal/copy/clear are injected by the caller.
 class AppTraceDbTableDetailScreen extends StatefulWidget {
   final DbTable table;
   final AppTracePalette palette;
+  final bool revealed;
+  final VoidCallback? onToggleReveal;
+  final VoidCallback? onCopyJson;
+  final VoidCallback? onClear;
+  final VoidCallback? onBack;
 
   const AppTraceDbTableDetailScreen({
     super.key,
     required this.table,
     required this.palette,
+    this.revealed = false,
+    this.onToggleReveal,
+    this.onCopyJson,
+    this.onClear,
+    this.onBack,
   });
-
-  static Future<void> open(
-    BuildContext context, {
-    required DbTable table,
-    required AppTracePalette palette,
-  }) {
-    return Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            AppTraceDbTableDetailScreen(table: table, palette: palette),
-      ),
-    );
-  }
 
   @override
   State<AppTraceDbTableDetailScreen> createState() =>
@@ -39,9 +35,11 @@ class AppTraceDbTableDetailScreen extends StatefulWidget {
 
 class _AppTraceDbTableDetailScreenState
     extends State<AppTraceDbTableDetailScreen> {
-  final TextEditingController _searchController = TextEditingController();
-  final Set<int> _expandedRows = <int>{};
+  final _searchController = TextEditingController();
   String _query = '';
+  int? _expandedIndex;
+
+  bool get _isPreference => isPreferenceTable(widget.table);
 
   @override
   void dispose() {
@@ -53,219 +51,96 @@ class _AppTraceDbTableDetailScreenState
   Widget build(BuildContext context) {
     final p = widget.palette;
     final table = widget.table;
-    final q = _query.trim().toLowerCase();
-    final rows = table.rows
-        .where((row) {
-          if (q.isEmpty) return true;
-          return row.entries.any(
-            (e) =>
-                e.key.toLowerCase().contains(q) ||
-                (e.value?.toString().toLowerCase().contains(q) ?? false),
-          );
-        })
-        .toList(growable: false);
+    final masked = isMasked(table, widget.revealed ? {table.name} : {});
+    final rows = filterRows(table.rows, _query);
+    final placeholder =
+        _isPreference ? 'Search keys or values...' : 'Filter rows...';
+    final hint = _isPreference
+        ? 'Tap any key to expand or copy value'
+        : 'Tap any row to expand or copy';
 
-    return Scaffold(
-      backgroundColor: p.background,
-      appBar: AppBar(
-        backgroundColor: p.isDark ? p.surface : p.primary,
-        foregroundColor: p.isDark ? p.onSurface : p.onPrimary,
-        elevation: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              table.name,
-              style: AppTraceTokens.titleMd(
-                p.isDark ? p.onSurface : p.onPrimary,
-              ),
-            ),
-            Text(
-              '${table.type.label} • ${table.rows.length} row(s)',
-              style: AppTraceTokens.bodySm(
-                p.isDark
-                    ? p.onSurfaceVariant
-                    : p.onPrimary.withValues(alpha: 0.85),
-              ),
-            ),
-          ],
-        ),
-        actions: [
+    return CommonScaffold(
+      palette: p,
+      title: table.name,
+      subtitle: '${table.rowCount} rows',
+      onBack: widget.onBack ?? () => Navigator.of(context).maybePop(),
+      actions: [
+        if (widget.onToggleReveal != null)
           IconButton(
-            tooltip: 'Copy table JSON',
-            icon: const Icon(Icons.copy_rounded, size: 20),
-            onPressed: () {
-              final pretty = const JsonEncoder.withIndent('  ').convert(
-                table.rows,
-              );
-              Clipboard.setData(ClipboardData(text: pretty));
-              ScaffoldMessenger.of(context)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(
-                  const SnackBar(
-                    content: Text('Table JSON copied'),
-                    duration: Duration(seconds: 2),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-            },
+            tooltip: widget.revealed ? 'Hide values' : 'Reveal values',
+            onPressed: widget.onToggleReveal,
+            icon: Icon(
+              widget.revealed ? Icons.visibility_off : Icons.visibility,
+              color: p.onPrimary,
+            ),
           ),
-        ],
-      ),
-      body: Column(
+        if (widget.onCopyJson != null)
+          IconButton(
+            tooltip: 'Copy JSON',
+            onPressed: widget.onCopyJson,
+            icon: Icon(Icons.copy, color: p.onPrimary),
+          ),
+        if (widget.onClear != null)
+          IconButton(
+            tooltip: 'Clear',
+            onPressed: widget.onClear,
+            icon: Icon(Icons.delete_outline, color: p.onPrimary),
+          ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.all(12),
-            child: TextField(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: CommonSearchField(
               controller: _searchController,
-              onChanged: (v) => setState(() => _query = v),
-              style: AppTraceTokens.bodyMd(p.onSurface),
-              decoration: InputDecoration(
-                hintText: 'Search rows...',
-                hintStyle: AppTraceTokens.bodyMd(p.onSurfaceVariant),
-                prefixIcon: Icon(
-                  Icons.search,
-                  size: 18,
-                  color: p.onSurfaceVariant,
-                ),
-                suffixIcon: _query.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.close, size: 18),
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _query = '');
-                        },
-                      )
-                    : null,
-                filled: true,
-                fillColor: p.surface,
-                isDense: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppTraceTokens.radiusMd),
-                  borderSide: BorderSide(color: p.outlineVariant),
-                ),
-              ),
+              palette: p,
+              placeholder: placeholder,
+              onChanged: (value) => setState(() {
+                _query = value;
+                _expandedIndex = null;
+              }),
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(hint, style: AppTraceTokens.labelSm(p.onSurfaceVariant)),
+          ),
           Expanded(
-            child: rows.isEmpty
+            child: table.rows.isEmpty
                 ? CommonEmptyState(
-                    icon: Icons.storage_rounded,
-                    title: 'No matching rows',
-                    subtitle: 'Try clearing the search query.',
+                    icon: Icons.table_rows_outlined,
+                    title: _isPreference
+                        ? 'No keys stored'
+                        : 'No rows in table',
+                    subtitle: 'This table is currently empty.',
                     palette: p,
                   )
-                : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-                    itemCount: rows.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
-                    itemBuilder: (context, index) {
-                      final row = rows[index];
-                      final expanded = _expandedRows.contains(index);
-                      final firstCol = table.columns.isNotEmpty
-                          ? table.columns.first
-                          : (row.keys.isNotEmpty ? row.keys.first : '');
-                      final titleVal =
-                          firstCol.isEmpty ? '—' : '${row[firstCol] ?? 'null'}';
-
-                      return Container(
-                        decoration: BoxDecoration(
-                          color: p.surface,
-                          borderRadius: BorderRadius.circular(
-                            AppTraceTokens.radiusMd,
-                          ),
-                          border: Border.all(color: p.outlineVariant),
+                : rows.isEmpty
+                    ? CommonEmptyState(
+                        icon: Icons.search_off,
+                        title: _isPreference
+                            ? 'No matching keys'
+                            : 'No matching rows',
+                        subtitle: 'Try clearing your search filter.',
+                        palette: p,
+                      )
+                    : ListView.separated(
+                        itemCount: rows.length,
+                        separatorBuilder: (_, _) =>
+                            Divider(height: 1, color: p.outlineVariant),
+                        itemBuilder: (context, index) => DbEntryRow(
+                          palette: p,
+                          position: index + 1,
+                          row: rows[index],
+                          masked: masked,
+                          expanded: _expandedIndex == index,
+                          onTap: () => setState(() {
+                            _expandedIndex =
+                                _expandedIndex == index ? null : index;
+                          }),
                         ),
-                        child: Column(
-                          children: [
-                            InkWell(
-                              borderRadius: BorderRadius.circular(
-                                AppTraceTokens.radiusMd,
-                              ),
-                              onTap: () => setState(() {
-                                if (expanded) {
-                                  _expandedRows.remove(index);
-                                } else {
-                                  _expandedRows.add(index);
-                                }
-                              }),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 12,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Text(
-                                      '#${index + 1}',
-                                      style: AppTraceTokens.monoSm(p.primary),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        titleVal,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: AppTraceTokens.monoMd(
-                                          p.onSurface,
-                                        ),
-                                      ),
-                                    ),
-                                    Icon(
-                                      expanded
-                                          ? Icons.keyboard_arrow_up_rounded
-                                          : Icons.keyboard_arrow_down_rounded,
-                                      color: p.primary,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            if (expanded) ...[
-                              Divider(
-                                height: 1,
-                                color: p.outlineVariant.withValues(alpha: 0.6),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.all(14),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    for (final entry in row.entries) ...[
-                                      Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          SizedBox(
-                                            width: 110,
-                                            child: Text(
-                                              entry.key,
-                                              style: AppTraceTokens.monoSm(
-                                                p.onSurfaceVariant,
-                                              ),
-                                            ),
-                                          ),
-                                          Expanded(
-                                            child: SelectableText(
-                                              '${entry.value ?? 'null'}',
-                                              style: AppTraceTokens.monoSm(
-                                                p.primary,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 6),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      );
-                    },
-                  ),
+                      ),
           ),
         ],
       ),

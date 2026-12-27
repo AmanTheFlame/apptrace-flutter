@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:apptrace_flutter/src/core/common/apptrace_core_common.dart';
 import 'package:apptrace_flutter/src/data/apptrace_data.dart';
 
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
@@ -11,6 +12,7 @@ import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 
 import 'package:apptrace_flutter/src/feature/detail/apptrace_feature_detail.dart';
+
 import '../screens/inspector_hub_screen.dart';
 
 /// Wraps your app root to display a draggable floating [AppTraceCore] launcher bubble.
@@ -135,8 +137,20 @@ class _OverlayBodyState extends ConsumerState<_OverlayBody> {
     navigator.push<void>(
       MaterialPageRoute<void>(
         builder: (_) => log != null
-            ? AppTraceActionDetailScreen.network(log: log, palette: palette)
-            : AppTraceActionDetailScreen.event(event: event!, palette: palette),
+            ? AppTraceActionDetailScreen.network(
+                log: log,
+                palette: palette,
+                strings: AppTraceStrings.of(
+                  ref.read(appTraceSettingsProvider).language,
+                ),
+              )
+            : AppTraceActionDetailScreen.event(
+                event: event!,
+                palette: palette,
+                strings: AppTraceStrings.of(
+                  ref.read(appTraceSettingsProvider).language,
+                ),
+              ),
       ),
     );
 
@@ -298,9 +312,10 @@ class _OverlayBodyState extends ConsumerState<_OverlayBody> {
                   child: _BubblePill(
                     palette: palette,
                     alerts: alerts,
-                    hasActiveMocks: (ref.watch(mockRulesProvider).valueOrNull ??
-                            ref.watch(mockRuleRepositoryProvider).rules)
-                        .any((r) => r.enabled),
+                    hasActiveMocks:
+                        (ref.watch(mockRulesProvider).valueOrNull ??
+                                ref.watch(mockRuleRepositoryProvider).rules)
+                            .any((r) => r.enabled),
                   ),
                 ),
               ),
@@ -515,7 +530,9 @@ class _MiniInspectorCardState extends State<_MiniInspectorCard> {
                   child: Container(
                     padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
                     decoration: BoxDecoration(
-                      border: Border(bottom: BorderSide(color: p.outlineVariant)),
+                      border: Border(
+                        bottom: BorderSide(color: p.outlineVariant),
+                      ),
                     ),
                     child: Row(
                       children: [
@@ -596,222 +613,231 @@ class _MiniInspectorCardState extends State<_MiniInspectorCard> {
                     ),
                   ),
                 ),
-            if (items.isEmpty)
-              Expanded(
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      'No traffic or events captured yet.',
-                      style: AppTraceTokens.bodySm(p.onSurfaceVariant),
+                if (items.isEmpty)
+                  Expanded(
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          'No traffic or events captured yet.',
+                          style: AppTraceTokens.bodySm(p.onSurfaceVariant),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              )
-            else
-              Expanded(
-                child: NotificationListener<ScrollMetricsNotification>(
-                  onNotification: (_) {
-                    WidgetsBinding.instance.addPostFrameCallback(
-                      (_) => _updateScrollState(),
-                    );
-                    return false;
-                  },
-                  child: ListView.separated(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.all(10),
-                    itemCount: items.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 6),
-                    itemBuilder: (context, index) {
-                      final item = items[index];
-                      final id = item.id;
-                      final isExpanded = _expandedItemId == id;
+                  )
+                else
+                  Expanded(
+                    child: NotificationListener<ScrollMetricsNotification>(
+                      onNotification: (_) {
+                        WidgetsBinding.instance.addPostFrameCallback(
+                          (_) => _updateScrollState(),
+                        );
+                        return false;
+                      },
+                      child: ListView.separated(
+                        controller: _scrollController,
+                        padding: const EdgeInsets.all(10),
+                        itemCount: items.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 6),
+                        itemBuilder: (context, index) {
+                          final item = items[index];
+                          final id = item.id;
+                          final isExpanded = _expandedItemId == id;
 
-                      if (item.log != null) {
-                        final log = item.log!;
-                        final tone = _logTone(log);
-                        final badge =
-                            log.statusCode?.toString() ??
-                            (log.error != null ? 'ERR' : '...');
-                        final reqBody = log.formattedRequestBody;
-                        final resBody = log.formattedResponseBody ?? log.error;
+                          if (item.log != null) {
+                            final log = item.log!;
+                            final tone = _logTone(log);
+                            final badge =
+                                log.statusCode?.toString() ??
+                                (log.error != null ? 'ERR' : '...');
+                            final reqBody = log.formattedRequestBody;
+                            final resBody =
+                                log.formattedResponseBody ?? log.error;
 
-                        return _MiniRow(
-                          palette: p,
-                          itemNumber: index + 1,
-                          tone: tone,
-                        badge: badge,
-                        title: '${log.method} ${log.path}',
-                        trailing: AppTraceFormat.duration(log.durationMs),
-                        expanded: isExpanded,
-                        details: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Segmented Request / Response mini tab switcher
-                            Container(
-                              padding: const EdgeInsets.all(2),
-                              decoration: BoxDecoration(
-                                color: p.surface.withValues(alpha: 0.7),
-                                borderRadius: BorderRadius.circular(
-                                  AppTraceTokens.radiusSm,
-                                ),
-                                border: Border.all(color: p.outlineVariant),
-                              ),
-                              child: Row(
+                            return _MiniRow(
+                              palette: p,
+                              itemNumber: index + 1,
+                              tone: tone,
+                              badge: badge,
+                              title: '${log.method} ${log.path}',
+                              trailing: AppTraceFormat.duration(log.durationMs),
+                              expanded: isExpanded,
+                              details: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Expanded(
-                                    child: _miniSegmentTab(
-                                      p,
-                                      label: 'Request',
-                                      active: !_showResponse,
-                                      onTap: () =>
-                                          setState(() => _showResponse = false),
+                                  // Segmented Request / Response mini tab switcher
+                                  Container(
+                                    padding: const EdgeInsets.all(2),
+                                    decoration: BoxDecoration(
+                                      color: p.surface.withValues(alpha: 0.7),
+                                      borderRadius: BorderRadius.circular(
+                                        AppTraceTokens.radiusSm,
+                                      ),
+                                      border: Border.all(
+                                        color: p.outlineVariant,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: _miniSegmentTab(
+                                            p,
+                                            label: 'Request',
+                                            active: !_showResponse,
+                                            onTap: () => setState(
+                                              () => _showResponse = false,
+                                            ),
+                                          ),
+                                        ),
+                                        Expanded(
+                                          child: _miniSegmentTab(
+                                            p,
+                                            label: 'Response',
+                                            active: _showResponse,
+                                            onTap: () => setState(
+                                              () => _showResponse = true,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                  Expanded(
-                                    child: _miniSegmentTab(
+                                  const SizedBox(height: 8),
+                                  if (!_showResponse) ...[
+                                    Text(
+                                      log.url,
+                                      style: AppTraceTokens.monoSm(
+                                        p.onSurfaceVariant,
+                                      ),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Headers: ${log.requestHeaders.length} · Size: ${AppTraceFormat.bytes(log.requestSize)}',
+                                      style: AppTraceTokens.labelXs(
+                                        p.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    _miniCodeBox(
                                       p,
-                                      label: 'Response',
-                                      active: _showResponse,
-                                      onTap: () =>
-                                          setState(() => _showResponse = true),
+                                      (reqBody != null && reqBody.isNotEmpty)
+                                          ? reqBody
+                                          : '[No request body]',
+                                    ),
+                                  ] else ...[
+                                    Text(
+                                      'Status: ${log.statusCode ?? (log.error != null ? 'ERR' : 'PENDING')}'
+                                      ' · Size: ${AppTraceFormat.bytes(log.responseSize)}'
+                                      '${log.isMocked ? ' · MOCKED' : ''}',
+                                      style: AppTraceTokens.labelXs(
+                                        p.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    _miniCodeBox(
+                                      p,
+                                      (resBody != null && resBody.isNotEmpty)
+                                          ? resBody
+                                          : '[No response body]',
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              onToggle: () {
+                                setState(() {
+                                  if (isExpanded) {
+                                    _expandedItemId = null;
+                                  } else {
+                                    _expandedItemId = id;
+                                    _showResponse = true;
+                                  }
+                                });
+                              },
+                              onOpenDetails: () => widget.onTapLog(log),
+                              onCopy: () {
+                                final text = _showResponse
+                                    ? (resBody ?? '')
+                                    : (reqBody ?? log.url);
+                                _copy(text);
+                              },
+                              copied: _copied,
+                            );
+                          }
+
+                          final ev = item.event!;
+                          final tone = ev.type == TraceEventType.crash
+                              ? AppTraceTone.error
+                              : ev.type == TraceEventType.anr
+                              ? AppTraceTone.warning
+                              : AppTraceTone.info;
+                          final preview = ev.stackTrace ?? ev.formattedDetails;
+
+                          return _MiniRow(
+                            palette: p,
+                            itemNumber: index + 1,
+                            tone: tone,
+                            badge: ev.badgeLabel,
+                            title: ev.title,
+                            trailing: AppTraceFormat.time(ev.timestamp),
+                            expanded: isExpanded,
+                            details: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (ev.subtitle.isNotEmpty)
+                                  Text(
+                                    ev.subtitle,
+                                    style: AppTraceTokens.bodySm(
+                                      p.onSurfaceVariant,
+                                    ),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                if (ev.blockedMs != null) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Blocked: ${ev.blockedMs} ms',
+                                    style: AppTraceTokens.labelXs(p.warning),
+                                  ),
+                                ],
+                                if (preview != null && preview.isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: p.surface.withValues(alpha: 0.7),
+                                      borderRadius: BorderRadius.circular(
+                                        AppTraceTokens.radiusSm,
+                                      ),
+                                      border: Border.all(
+                                        color: p.outlineVariant,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      preview,
+                                      style: AppTraceTokens.monoSm(p.onSurface),
+                                      maxLines: 5,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
                                 ],
-                              ),
+                              ],
                             ),
-                            const SizedBox(height: 8),
-                            if (!_showResponse) ...[
-                              Text(
-                                log.url,
-                                style: AppTraceTokens.monoSm(
-                                  p.onSurfaceVariant,
-                                ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Headers: ${log.requestHeaders.length} · Size: ${AppTraceFormat.bytes(log.requestSize)}',
-                                style: AppTraceTokens.labelXs(
-                                  p.onSurfaceVariant,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              _miniCodeBox(
-                                p,
-                                (reqBody != null && reqBody.isNotEmpty)
-                                    ? reqBody
-                                    : '[No request body]',
-                              ),
-                            ] else ...[
-                              Text(
-                                'Status: ${log.statusCode ?? (log.error != null ? 'ERR' : 'PENDING')}'
-                                ' · Size: ${AppTraceFormat.bytes(log.responseSize)}'
-                                '${log.isMocked ? ' · MOCKED' : ''}',
-                                style: AppTraceTokens.labelXs(
-                                  p.onSurfaceVariant,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              _miniCodeBox(
-                                p,
-                                (resBody != null && resBody.isNotEmpty)
-                                    ? resBody
-                                    : '[No response body]',
-                              ),
-                            ],
-                          ],
-                        ),
-                        onToggle: () {
-                          setState(() {
-                            if (isExpanded) {
-                              _expandedItemId = null;
-                            } else {
-                              _expandedItemId = id;
-                              _showResponse = true;
-                            }
-                          });
+                            onToggle: () {
+                              setState(() {
+                                _expandedItemId = isExpanded ? null : id;
+                              });
+                            },
+                            onOpenDetails: () => widget.onTapEvent(ev),
+                            onCopy: () => _copy(preview ?? ev.title),
+                            copied: _copied,
+                          );
                         },
-                        onOpenDetails: () => widget.onTapLog(log),
-                        onCopy: () {
-                          final text = _showResponse
-                              ? (resBody ?? '')
-                              : (reqBody ?? log.url);
-                          _copy(text);
-                        },
-                        copied: _copied,
-                      );
-                    }
-
-                    final ev = item.event!;
-                    final tone = ev.type == TraceEventType.crash
-                        ? AppTraceTone.error
-                        : ev.type == TraceEventType.anr
-                        ? AppTraceTone.warning
-                        : AppTraceTone.info;
-                    final preview = ev.stackTrace ?? ev.formattedDetails;
-
-                    return _MiniRow(
-                      palette: p,
-                      itemNumber: index + 1,
-                      tone: tone,
-                      badge: ev.badgeLabel,
-                      title: ev.title,
-                      trailing: AppTraceFormat.time(ev.timestamp),
-                      expanded: isExpanded,
-                      details: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (ev.subtitle.isNotEmpty)
-                            Text(
-                              ev.subtitle,
-                              style: AppTraceTokens.bodySm(p.onSurfaceVariant),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          if (ev.blockedMs != null) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              'Blocked: ${ev.blockedMs} ms',
-                              style: AppTraceTokens.labelXs(p.warning),
-                            ),
-                          ],
-                          if (preview != null && preview.isNotEmpty) ...[
-                            const SizedBox(height: 6),
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: p.surface.withValues(alpha: 0.7),
-                                borderRadius: BorderRadius.circular(
-                                  AppTraceTokens.radiusSm,
-                                ),
-                                border: Border.all(color: p.outlineVariant),
-                              ),
-                              child: Text(
-                                preview,
-                                style: AppTraceTokens.monoSm(p.onSurface),
-                                maxLines: 5,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ],
                       ),
-                      onToggle: () {
-                        setState(() {
-                          _expandedItemId = isExpanded ? null : id;
-                        });
-                      },
-                      onOpenDetails: () => widget.onTapEvent(ev),
-                      onCopy: () => _copy(preview ?? ev.title),
-                      copied: _copied,
-                    );
-                  },
-                ),
-                ),
-              ),
+                    ),
+                  ),
               ],
             ),
             Positioned(
@@ -994,10 +1020,14 @@ class _MiniRow extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 5),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: p.toneFg(tone).withValues(alpha: p.isDark ? 0.2 : 0.12),
+                      color: p
+                          .toneFg(tone)
+                          .withValues(alpha: p.isDark ? 0.2 : 0.12),
                       borderRadius: BorderRadius.circular(999),
                       border: Border.all(
-                        color: p.toneFg(tone).withValues(alpha: p.isDark ? 0.55 : 0.4),
+                        color: p
+                            .toneFg(tone)
+                            .withValues(alpha: p.isDark ? 0.55 : 0.4),
                       ),
                     ),
                     child: Text(

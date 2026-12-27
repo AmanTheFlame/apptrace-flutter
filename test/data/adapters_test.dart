@@ -185,7 +185,7 @@ void main() {
         throwsA(isA<DioException>()),
       );
 
-      expect(AppTrace.logs.first.error, 'timeout');
+      expect(AppTrace.logs.first.error, 'Request timed out');
       expect(AppTrace.logs.first.isError, isTrue);
     });
   });

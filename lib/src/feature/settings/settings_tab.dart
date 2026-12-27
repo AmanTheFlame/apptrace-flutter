@@ -1,15 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:apptrace_flutter/src/core/common/apptrace_core_common.dart';
-import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
-import 'package:apptrace_flutter/src/data/apptrace_data.dart';
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
+import 'package:apptrace_flutter/src/data/apptrace_data.dart';
+import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 import 'package:apptrace_flutter/src/feature/devtools/apptrace_feature_devtools.dart';
 
-/// Tab 3: Flat minimal preference list matching `apptrace-android`'s
-/// `SettingsContent.kt` — uppercase section headers, hairline dividers, and
-/// `palette.surface` background.
+import 'settings_bubble_notifier.dart';
+import 'settings_chip_row.dart';
+import 'settings_device_studio_row.dart';
+import 'settings_grouping_card.dart';
+import 'settings_labels.dart';
+import 'settings_permission_sheet.dart';
+import 'settings_section_header.dart';
+import 'settings_segment_pill.dart';
+import 'settings_switch_row.dart';
+
+/// Tab 3: Settings, ported section-for-section from `SettingsContent.kt` in
+/// `apptrace-android`.
 class AppTraceSettingsTab extends ConsumerWidget {
   final AppTracePalette palette;
   final AppTraceSettings settings;
@@ -22,513 +30,404 @@ class AppTraceSettingsTab extends ConsumerWidget {
     this.padding,
   });
 
-  int _nearestBodyLimit(int current) {
-    if (current >= 1024 * 1024) return 1024 * 1024;
-    if (current >= 250 * 1024) return 250 * 1024;
-    return 100 * 1024;
-  }
+  static const _graceOptions = [
+    SettingsChipOption(value: 0, label: '0s'),
+    SettingsChipOption(value: 30, label: '30s'),
+    SettingsChipOption(value: 60, label: '1m'),
+    SettingsChipOption(value: 300, label: '5m'),
+    SettingsChipOption(value: 900, label: '15m'),
+  ];
 
-  String _formatRetention(Duration d) {
-    if (d.inDays >= 1) return '${d.inDays}d';
-    if (d.inHours >= 1) return '${d.inHours}h';
-    return '${d.inMinutes}m';
-  }
+  static const _anrOptions = [
+    SettingsChipOption(value: 1, label: '1m'),
+    SettingsChipOption(value: 2, label: '2m'),
+    SettingsChipOption(value: 3, label: '3m'),
+    SettingsChipOption(value: 5, label: '5m'),
+    SettingsChipOption(value: 10, label: '10m'),
+  ];
 
-  String _formatGrace(int seconds) {
-    if (seconds <= 0) return '0s';
-    if (seconds < 60) return '${seconds}s';
-    return '${(seconds / 60).round()}m';
+  static const _retentionOptions = [
+    SettingsChipOption(value: 5, label: '5m'),
+    SettingsChipOption(value: 15, label: '15m'),
+    SettingsChipOption(value: 30, label: '30m'),
+    SettingsChipOption(value: 60, label: '1h'),
+    SettingsChipOption(value: 1440, label: '24h'),
+  ];
+
+  static const _bubbleSizeOptions = [
+    SettingsChipOption(value: BubbleSize.small, label: 'Small'),
+    SettingsChipOption(value: BubbleSize.medium, label: 'Medium'),
+    SettingsChipOption(value: BubbleSize.large, label: 'Large'),
+  ];
+
+  static const _themeOptions = [
+    SettingsChipOption(value: ThemeMode.light, label: 'Light'),
+    SettingsChipOption(value: ThemeMode.dark, label: 'Dark'),
+    SettingsChipOption(value: ThemeMode.system, label: 'System'),
+  ];
+
+  static String _titleCaseHeaders(List<String> headers) {
+    return headers
+        .map(
+          (header) => header
+              .split('-')
+              .map(
+                (part) => part.isEmpty
+                    ? part
+                    : '${part[0].toUpperCase()}${part.substring(1)}',
+              )
+              .join('-'),
+        )
+        .join(', ');
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = palette;
     final config = ref.watch(appTraceConfigProvider);
-    final settingsController = ref.read(appTraceSettingsProvider.notifier);
-    final configController = ref.read(appTraceConfigProvider.notifier);
-    final s = AppTraceStrings.of(settings.language);
-    final dividerColor = p.outlineVariant.withValues(alpha: 0.6);
+    final bubble = ref.watch(settingsBubbleProvider);
+    final bubbleController = ref.read(settingsBubbleProvider.notifier);
+    final update = ref.read(appTraceSettingsProvider.notifier).update;
+
+    ref.listen<bool>(
+      settingsBubbleProvider.select((s) => s.showOverlayPermissionSheet),
+      (_, show) {
+        if (!show) return;
+        _showPermissionSheet(
+          context,
+          title: SettingsLabels.bubbleTitle,
+          onDismiss: bubbleController.dismissOverlayPermissionSheet,
+        );
+      },
+    );
+    ref.listen<bool>(
+      settingsBubbleProvider.select((s) => s.showNotificationPermissionSheet),
+      (_, show) {
+        if (!show) return;
+        _showPermissionSheet(
+          context,
+          title: SettingsLabels.notificationsTitle,
+          onDismiss: bubbleController.dismissNotificationPermissionSheet,
+        );
+      },
+    );
+
+    final bubbleStatus = !bubble.notifGranted && !bubble.overlayGranted
+        ? SettingsLabels.bubbleNeedsPermissions
+        : !bubble.notifGranted
+        ? SettingsLabels.bubbleNeedsNotification
+        : !bubble.overlayGranted
+        ? SettingsLabels.bubbleNeedsOverlay
+        : SettingsLabels.permissionAllowed;
+    final bubbleStatusColor = bubbleStatus == SettingsLabels.permissionAllowed
+        ? p.success
+        : p.warning;
+    final notifStatus = bubble.notifGranted
+        ? SettingsLabels.permissionAllowed
+        : SettingsLabels.permissionOff;
+
+    final redactHeaders = _titleCaseHeaders(config.redactedHeaders.toList());
 
     return ColoredBox(
       color: p.surface,
       child: ListView(
         padding: padding ?? const EdgeInsets.only(bottom: 24),
         children: [
-          // THEME & APPEARANCE
-          _sectionHeader(p, s.themeTitle),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _segmentPill(
-                    p,
-                    label: s.themeLight,
-                    icon: Icons.light_mode_outlined,
-                    selected: settings.themeMode == ThemeMode.light,
-                    onTap: () => settingsController.update(
-                      (c) => c.copyWith(themeMode: ThemeMode.light),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _segmentPill(
-                    p,
-                    label: s.themeDark,
-                    icon: Icons.dark_mode_outlined,
-                    selected: settings.themeMode == ThemeMode.dark,
-                    onTap: () => settingsController.update(
-                      (c) => c.copyWith(themeMode: ThemeMode.dark),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _segmentPill(
-                    p,
-                    label: s.themeSystem,
-                    icon: Icons.smartphone_outlined,
-                    selected: settings.themeMode == ThemeMode.system,
-                    onTap: () => settingsController.update(
-                      (c) => c.copyWith(themeMode: ThemeMode.system),
-                    ),
-                  ),
-                ),
-              ],
+          SettingsSectionHeader(palette: p, title: SettingsLabels.themeSection),
+          _OptionBlock(
+            palette: p,
+            subtitle: SettingsLabels.themeSubtitle,
+            child: _SegmentRow<ThemeMode>(
+              palette: p,
+              options: _themeOptions,
+              selected: settings.themeMode,
+              onSelected: (mode) => update((c) => c.copyWith(themeMode: mode)),
             ),
           ),
-          _divider(dividerColor),
-          _switchRow(
-            p,
-            title: s.compactDensityTitle,
-            subtitle: s.compactDensitySubtitle,
+          SettingsSectionHeader(palette: p, title: SettingsLabels.languageSection),
+          _OptionBlock(
+            palette: p,
+            subtitle: SettingsLabels.languageSubtitle,
+            child: _SegmentRow<AppTraceLanguage>(
+              palette: p,
+              options: [
+                for (final lang in AppTraceLanguage.values)
+                  SettingsChipOption(value: lang, label: lang.label),
+              ],
+              selected: settings.language,
+              onSelected: (lang) => update((c) => c.copyWith(language: lang)),
+            ),
+          ),
+          SettingsSwitchRow(
+            palette: p,
+            title: SettingsLabels.compactDensityTitle,
+            subtitle: SettingsLabels.compactDensitySubtitle,
             value: settings.compactDensity,
-            onChanged: (v) =>
-                settingsController.update((c) => c.copyWith(compactDensity: v)),
+            onChanged: (v) => update((c) => c.copyWith(compactDensity: v)),
           ),
-          _divider(dividerColor),
 
-          // LANGUAGE
-          _sectionHeader(p, s.languageTitle),
+          SettingsSectionHeader(
+            palette: p,
+            title: SettingsLabels.permissionsSection,
+          ),
+          SettingsSwitchRow(
+            palette: p,
+            title: SettingsLabels.notificationsTitle,
+            subtitle: SettingsLabels.notificationsSubtitle,
+            value: bubble.notifGranted,
+            statusLabel: notifStatus,
+            statusColor: bubble.notifGranted ? p.success : p.warning,
+            onChanged: (v) {
+              if (v && !bubble.notifGranted) {
+                bubbleController.openNotificationPermissionSheet();
+              }
+            },
+          ),
+          SettingsSwitchRow(
+            palette: p,
+            title: SettingsLabels.bubbleTitle,
+            subtitle: SettingsLabels.bubbleSubtitle,
+            value: settings.floatingBubbleEnabled,
+            statusLabel: bubbleStatus,
+            statusColor: bubbleStatusColor,
+            onChanged: (v) => bubbleController.toggleBubble(
+              enable: v,
+              hasNotifPermission: bubble.notifGranted,
+              hasOverlayPermission: bubble.overlayGranted,
+              updateSettings: update,
+            ),
+          ),
+          if (settings.floatingBubbleEnabled) ...[
+            _OptionBlock(
+              palette: p,
+              header: SettingsLabels.bubbleHeight,
+              subtitle: SettingsLabels.bubbleNote,
+              child: SettingsChipRow<BubbleSize>(
+                palette: p,
+                options: _bubbleSizeOptions,
+                selected: settings.bubbleSize,
+                onSelected: (size) =>
+                    update((c) => c.copyWith(bubbleSize: size)),
+              ),
+            ),
+            SettingsSwitchRow(
+              palette: p,
+              title: SettingsLabels.autoCloseBubble,
+              value: settings.autoCloseBubbleOnTaskRemoved,
+              onChanged: (v) =>
+                  update((c) => c.copyWith(autoCloseBubbleOnTaskRemoved: v)),
+            ),
+          ],
+          SettingsSwitchRow(
+            palette: p,
+            title: SettingsLabels.persistentNotificationTitle,
+            subtitle: SettingsLabels.persistentNotificationSubtitle,
+            value: settings.persistentNotificationEnabled,
+            onChanged: (v) =>
+                update((c) => c.copyWith(persistentNotificationEnabled: v)),
+          ),
+          SettingsSwitchRow(
+            palette: p,
+            title: SettingsLabels.vibrationTitle,
+            subtitle: SettingsLabels.vibrationSubtitle,
+            value: settings.vibrateOnAlert,
+            onChanged: (v) => update((c) => c.copyWith(vibrateOnAlert: v)),
+          ),
+
+          SettingsSectionHeader(palette: p, title: SettingsLabels.securitySection),
+          SettingsSwitchRow(
+            palette: p,
+            title: SettingsLabels.biometricTitle,
+            subtitle: SettingsLabels.biometricSubtitle,
+            value: settings.biometricLockEnabled,
+            onChanged: (v) =>
+                update((c) => c.copyWith(biometricLockEnabled: v)),
+          ),
+          if (settings.biometricLockEnabled)
+            _OptionBlock(
+              palette: p,
+              header: SettingsLabels.unlockGracePeriod,
+              subtitle: SettingsLabels.unlockGraceSubtitle,
+              child: SettingsChipRow<int>(
+                palette: p,
+                options: _graceOptions,
+                selected: settings.biometricGraceSeconds,
+                monospace: true,
+                onSelected: (seconds) =>
+                    update((c) => c.copyWith(biometricGraceSeconds: seconds)),
+              ),
+            ),
+
+          SettingsSectionHeader(palette: p, title: SettingsLabels.captureSection),
+          _OptionBlock(
+            palette: p,
+            header: SettingsLabels.anrThresholdTitle,
+            subtitle: SettingsLabels.anrThresholdSubtitle,
+            child: SettingsChipRow<int>(
+              palette: p,
+              options: _anrOptions,
+              selected: settings.anrThresholdMinutes,
+              monospace: true,
+              onSelected: (minutes) =>
+                  update((c) => c.copyWith(anrThresholdMinutes: minutes)),
+            ),
+          ),
+          _OptionBlock(
+            palette: p,
+            header: SettingsLabels.logRetentionTitle,
+            subtitle: SettingsLabels.logRetentionSubtitle,
+            child: SettingsChipRow<int>(
+              palette: p,
+              options: _retentionOptions,
+              selected: settings.logRetentionMinutes,
+              monospace: true,
+              onSelected: (minutes) =>
+                  update((c) => c.copyWith(logRetentionMinutes: minutes)),
+            ),
+          ),
+          SettingsSwitchRow(
+            palette: p,
+            title: SettingsLabels.redactHeadersTitle,
+            subtitle: settings.redactSensitiveHeaders
+                ? '${SettingsLabels.redactMaskingPrefix}$redactHeaders'
+                : '${SettingsLabels.redactRawPrefix}$redactHeaders)',
+            value: settings.redactSensitiveHeaders,
+            onChanged: (v) =>
+                update((c) => c.copyWith(redactSensitiveHeaders: v)),
+          ),
+          SettingsSwitchRow(
+            palette: p,
+            title: SettingsLabels.confirmClearTitle,
+            subtitle: SettingsLabels.confirmClearSubtitle,
+            value: !settings.confirmBeforeClear,
+            onChanged: (v) => update((c) => c.copyWith(confirmBeforeClear: !v)),
+          ),
+
+          SettingsSectionHeader(palette: p, title: SettingsLabels.groupingSection),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              children: [
-                for (var i = 0; i < AppTraceLanguage.values.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 8),
-                  Expanded(
-                    child: _segmentPill(
-                      p,
-                      label: AppTraceLanguage.values[i].label,
-                      icon: Icons.translate,
-                      selected:
-                          settings.language == AppTraceLanguage.values[i],
-                      onTap: () => settingsController.update(
-                        (c) => c.copyWith(language: AppTraceLanguage.values[i]),
-                      ),
-                    ),
-                  ),
-                ],
+            child: SettingsGroupingCard(
+              palette: p,
+              settings: settings,
+              onUpdate: update,
+            ),
+          ),
+
+          SettingsSectionHeader(palette: p, title: SettingsLabels.networkSection),
+          _OptionBlock(
+            palette: p,
+            subtitle: SettingsLabels.networkSubtitle,
+            child: SettingsChipRow<NetworkSimulationMode>(
+              palette: p,
+              options: [
+                for (final mode in NetworkSimulationMode.values)
+                  SettingsChipOption(value: mode, label: mode.label),
               ],
+              selected: settings.networkSimulationMode,
+              perRow: 3,
+              onSelected: (mode) =>
+                  update((c) => c.copyWith(networkSimulationMode: mode)),
             ),
           ),
-          _divider(dividerColor),
 
-          // LAUNCHER & NOTIFICATION
-          _sectionHeader(p, s.launcherTitle),
-          _switchRow(
-            p,
-            title: s.floatingBubbleTitle,
-            subtitle: s.floatingBubbleSubtitle,
-            value: settings.floatingBubbleEnabled,
-            onChanged: (v) => settingsController.update(
-              (c) => c.copyWith(floatingBubbleEnabled: v),
+          SettingsSectionHeader(
+            palette: p,
+            title: SettingsLabels.deviceStudioSection,
+          ),
+          SettingsDeviceStudioRow(
+            palette: p,
+            onOpen: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => AppTraceDeviceStudioScreen(palette: p),
+              ),
             ),
           ),
-          _divider(dividerColor),
-          _switchRow(
-            p,
-            title: s.persistentNotifTitle,
-            subtitle: s.persistentNotifSubtitle,
-            value: settings.persistentNotificationEnabled,
-            onChanged: (v) => settingsController.update(
-              (c) => c.copyWith(persistentNotificationEnabled: v),
-            ),
-          ),
-          _divider(dividerColor),
-          _switchRow(
-            p,
-            title: s.vibrateOnAlertTitle,
-            subtitle: s.vibrateOnAlertSubtitle,
-            value: settings.vibrateOnAlert,
-            onChanged: (v) =>
-                settingsController.update((c) => c.copyWith(vibrateOnAlert: v)),
-          ),
-          _divider(dividerColor),
-          _dropdownRow<BubbleDockPosition>(
-            p,
-            label: s.bubbleDockPosition,
-            value: settings.bubbleDockPosition,
-            items: BubbleDockPosition.values,
-            itemLabel: (pos) => pos.label,
-            onChanged: (pos) {
-              if (pos != null) {
-                settingsController.update(
-                  (c) => c.copyWith(bubbleDockPosition: pos),
-                );
-              }
-            },
-          ),
-          _divider(dividerColor),
-
-          // CAPTURE & PRIVACY
-          _sectionHeader(p, s.capturePrivacyTitle),
-          _dropdownRow<Duration>(
-            p,
-            label: s.retentionPeriod,
-            value: settings.retentionPeriod,
-            items: const [
-              Duration(minutes: 5),
-              Duration(minutes: 15),
-              Duration(minutes: 30),
-              Duration(hours: 1),
-              Duration(hours: 24),
-              Duration(days: 7),
-            ],
-            itemLabel: _formatRetention,
-            onChanged: (d) {
-              if (d != null) {
-                settingsController.update((c) => c.copyWith(retentionPeriod: d));
-              }
-            },
-          ),
-          _divider(dividerColor),
-          _actionRow(
-            p,
-            title: s.pruneExpired,
-            subtitle: 'Remove logs and events older than retention window',
-            trailingLabel: s.clearFeed,
-            trailingColor: p.primary,
-            onTap: () {
-              final removed = settingsController.pruneExpiredLogs();
-              ScaffoldMessenger.of(context)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      removed == 0
-                          ? 'No expired items to prune.'
-                          : 'Pruned $removed expired item(s).',
-                    ),
-                    duration: const Duration(seconds: 2),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-            },
-          ),
-          _divider(dividerColor),
-          _dropdownRow<int>(
-            p,
-            label: s.maxBodyLength,
-            value: _nearestBodyLimit(config.maxBodyLength),
-            items: const [100 * 1024, 250 * 1024, 1024 * 1024],
-            itemLabel: (val) =>
-                val >= 1024 * 1024 ? '1 MB' : '${(val / 1024).round()} KB',
-            onChanged: (val) {
-              if (val != null) {
-                configController.update((c) => c.copyWith(maxBodyLength: val));
-              }
-            },
-          ),
-          _divider(dividerColor),
-          _dropdownRow<int>(
-            p,
-            label: s.anrWatchdog,
-            value: settings.anrThresholdMs,
-            items: const [1000, 2000, 3000, 5000, 10000],
-            itemLabel: (ms) => '${(ms / 1000).round()}s',
-            onChanged: (ms) {
-              if (ms != null) {
-                settingsController.update((c) => c.copyWith(anrThresholdMs: ms));
-              }
-            },
-          ),
-          _divider(dividerColor),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  s.redactedHeaders,
-                  style: AppTraceTokens.labelMd(p.onSurface),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  config.redactedHeaders.join(', '),
-                  style: AppTraceTokens.monoSm(p.warning),
-                ),
-              ],
-            ),
-          ),
-          _divider(dividerColor),
-
-          // SECURITY (BIOMETRIC LOCK)
-          _sectionHeader(p, s.biometricLockTitle),
-          _switchRow(
-            p,
-            title: s.biometricLockTitle,
-            subtitle: s.biometricLockSubtitle,
-            value: settings.biometricLockEnabled,
-            onChanged: (v) => settingsController.update(
-              (c) => c.copyWith(biometricLockEnabled: v),
-            ),
-          ),
-          if (settings.biometricLockEnabled) ...[
-            _divider(dividerColor),
-            _dropdownRow<int>(
-              p,
-              label: s.gracePeriod,
-              value: settings.biometricGraceSeconds,
-              items: const [0, 30, 60, 120, 300, 900],
-              itemLabel: _formatGrace,
-              onChanged: (sec) {
-                if (sec != null) {
-                  settingsController.update(
-                    (c) => c.copyWith(biometricGraceSeconds: sec),
-                  );
-                }
-              },
-            ),
-          ],
-          _divider(dividerColor),
-
-          // NETWORK SIMULATION
-          _sectionHeader(p, 'NETWORK SIMULATION'),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Throttle latency or simulate offline / 500 errors on every Dio call',
-                  style: AppTraceTokens.bodySm(p.onSurfaceVariant),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final mode in NetworkSimulationMode.values)
-                      ChoiceChip(
-                        label: Text(
-                          mode.label,
-                          style: AppTraceTokens.labelXs(
-                            settings.networkSimulationMode == mode
-                                ? p.onPrimary
-                                : p.onSurface,
-                          ),
-                        ),
-                        selected: settings.networkSimulationMode == mode,
-                        selectedColor: p.primary,
-                        backgroundColor: p.surfaceContainerLow,
-                        side: BorderSide(
-                          color: settings.networkSimulationMode == mode
-                              ? p.primary
-                              : p.outlineVariant,
-                        ),
-                        onSelected: (_) => settingsController.update(
-                          (c) => c.copyWith(networkSimulationMode: mode),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          _divider(dividerColor),
-
-          // DEVICE STUDIO
-          _sectionHeader(p, s.deviceStudio),
-          _actionRow(
-            p,
-            title: s.deviceStudio,
-            subtitle: 'Logcat, Profiler, Leaks, Widget Rebuilds & Tools',
-            trailingLabel: 'Open',
-            trailingColor: p.primary,
-            onTap: () => AppTraceDeviceStudioScreen.open(context, p),
-          ),
-          _divider(dividerColor),
         ],
       ),
     );
   }
 
-  Widget _sectionHeader(AppTracePalette p, String title) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
-      child: Text(
-        title.toUpperCase(),
-        style: AppTraceTokens.labelXs(p.primary).copyWith(letterSpacing: 0.8),
-      ),
-    );
-  }
-
-  Widget _divider(Color color) => Divider(height: 1, thickness: 1, color: color);
-
-  Widget _segmentPill(
-    AppTracePalette p, {
-    required String label,
-    required IconData icon,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: selected ? p.primarySoft : p.background,
-      borderRadius: BorderRadius.circular(AppTraceTokens.radiusMd),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppTraceTokens.radiusMd),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppTraceTokens.radiusMd),
-            border: Border.all(color: selected ? p.primary : p.outlineVariant),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 16,
-                color: selected ? p.primary : p.onSurfaceVariant,
-              ),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: AppTraceTokens.labelSm(
-                  selected ? p.primary : p.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _switchRow(
-    AppTracePalette p, {
+  void _showPermissionSheet(
+    BuildContext context, {
     required String title,
-    required String subtitle,
-    required bool value,
-    required ValueChanged<bool> onChanged,
+    required VoidCallback onDismiss,
   }) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: palette.surfaceContainerHigh,
+      builder: (sheetContext) => SettingsPermissionSheet(
+        palette: palette,
+        title: title,
+        onDismiss: () {
+          Navigator.of(sheetContext).pop();
+          onDismiss();
+        },
+      ),
+    );
+  }
+}
+
+class _OptionBlock extends StatelessWidget {
+  final AppTracePalette palette;
+  final String? header;
+  final String? subtitle;
+  final Widget child;
+
+  const _OptionBlock({
+    required this.palette,
+    required this.child,
+    this.header,
+    this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palette;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: AppTraceTokens.labelMd(p.onSurface)),
-                const SizedBox(height: 1),
-                Text(subtitle, style: AppTraceTokens.bodySm(p.onSurfaceVariant)),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          AppTraceSwitch(value: value, onChanged: onChanged, palette: p),
+          if (header != null) Text(header!, style: AppTraceTokens.labelMd(p.onSurface)),
+          if (subtitle != null)
+            Text(subtitle!, style: AppTraceTokens.bodySm(p.onSurfaceVariant)),
+          const SizedBox(height: 8),
+          child,
         ],
       ),
     );
   }
+}
 
-  Widget _dropdownRow<T>(
-    AppTracePalette p, {
-    required String label,
-    required T value,
-    required List<T> items,
-    required String Function(T) itemLabel,
-    required ValueChanged<T?> onChanged,
-  }) {
-    final safeValue = items.contains(value) ? value : items.first;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Row(
-        children: [
+class _SegmentRow<T> extends StatelessWidget {
+  final AppTracePalette palette;
+  final List<SettingsChipOption<T>> options;
+  final T selected;
+  final ValueChanged<T> onSelected;
+
+  const _SegmentRow({
+    required this.palette,
+    required this.options,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (var i = 0; i < options.length; i++) ...[
           Expanded(
-            child: Text(label, style: AppTraceTokens.labelMd(p.onSurface)),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-            decoration: BoxDecoration(
-              color: p.background,
-              borderRadius: BorderRadius.circular(AppTraceTokens.radiusSm),
-              border: Border.all(color: p.outlineVariant),
-            ),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<T>(
-                value: safeValue,
-                isDense: true,
-                dropdownColor: p.surface,
-                style: AppTraceTokens.labelSm(p.onSurface),
-                items: items
-                    .map(
-                      (e) => DropdownMenuItem<T>(
-                        value: e,
-                        child: Text(itemLabel(e)),
-                      ),
-                    )
-                    .toList(),
-                onChanged: onChanged,
-              ),
+            child: SettingsSegmentPill(
+              palette: palette,
+              label: options[i].label,
+              selected: options[i].value == selected,
+              onTap: () => onSelected(options[i].value),
             ),
           ),
+          if (i < options.length - 1) const SizedBox(width: 6),
         ],
-      ),
-    );
-  }
-
-  Widget _actionRow(
-    AppTracePalette p, {
-    required String title,
-    required String subtitle,
-    required String trailingLabel,
-    required Color trailingColor,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: AppTraceTokens.labelMd(p.onSurface)),
-                  const SizedBox(height: 1),
-                  Text(
-                    subtitle,
-                    style: AppTraceTokens.bodySm(p.onSurfaceVariant),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              trailingLabel,
-              style: AppTraceTokens.labelSm(trailingColor),
-            ),
-            const SizedBox(width: 4),
-            Icon(Icons.chevron_right, size: 18, color: p.onSurfaceVariant),
-          ],
-        ),
-      ),
+      ],
     );
   }
 }

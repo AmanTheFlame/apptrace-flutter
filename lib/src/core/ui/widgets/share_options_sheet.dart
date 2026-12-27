@@ -17,6 +17,7 @@ Future<void> showAppTraceShareSheet(
   NetworkLog? networkLog,
   TraceEvent? traceEvent,
   Set<String> redactedHeaders = const {},
+  AppTraceStrings? strings,
 }) {
   assert(networkLog != null || traceEvent != null);
   return showModalBottomSheet<void>(
@@ -28,6 +29,7 @@ Future<void> showAppTraceShareSheet(
       networkLog: networkLog,
       traceEvent: traceEvent,
       redactedHeaders: redactedHeaders,
+      strings: strings ?? AppTraceStrings.english,
     ),
   );
 }
@@ -37,10 +39,12 @@ class _ShareOptionsSheet extends StatelessWidget {
   final NetworkLog? networkLog;
   final TraceEvent? traceEvent;
   final Set<String> redactedHeaders;
+  final AppTraceStrings strings;
 
   const _ShareOptionsSheet({
     required this.palette,
     required this.redactedHeaders,
+    required this.strings,
     this.networkLog,
     this.traceEvent,
   });
@@ -73,7 +77,7 @@ class _ShareOptionsSheet extends StatelessWidget {
     return '[${traceEvent!.badgeLabel}] ${traceEvent!.title}';
   }
 
-  Future<void> _copy(BuildContext context, String label, String text) async {
+  Future<void> _copy(BuildContext context, String message, String text) async {
     await Clipboard.setData(ClipboardData(text: text));
     if (!context.mounted) return;
     Navigator.of(context).pop();
@@ -81,7 +85,7 @@ class _ShareOptionsSheet extends StatelessWidget {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('$label copied to clipboard'),
+          content: Text(message),
           duration: const Duration(seconds: 2),
           behavior: SnackBarBehavior.floating,
         ),
@@ -112,6 +116,7 @@ class _ShareOptionsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = palette;
+    final s = strings;
     final log = networkLog;
     final curl = log?.toCurl(redactedHeaders: redactedHeaders);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
@@ -146,7 +151,7 @@ class _ShareOptionsSheet extends StatelessWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Share & Export',
+                        s.shareExportTitle,
                         style: AppTraceTokens.titleLg(p.onSurface),
                       ),
                     ),
@@ -158,7 +163,7 @@ class _ShareOptionsSheet extends StatelessWidget {
                         color: p.onSurfaceVariant,
                       ),
                       visualDensity: VisualDensity.compact,
-                      tooltip: 'Close',
+                      tooltip: s.actionClose,
                     ),
                   ],
                 ),
@@ -167,36 +172,36 @@ class _ShareOptionsSheet extends StatelessWidget {
                   _optionTile(
                     p,
                     icon: Icons.terminal,
-                    title: 'Copy cURL',
-                    subtitle: 'Paste directly into terminal or Postman',
-                    onTap: () => _copy(context, 'cURL command', curl),
+                    title: s.copyCurlTitle,
+                    subtitle: s.copyCurlSubtitle,
+                    onTap: () => _copy(context, s.copiedToClipboard(s.curlCommandLabel), curl),
                   ),
                   _optionTile(
                     p,
                     icon: Icons.send_outlined,
-                    title: 'Share cURL',
-                    subtitle: 'Send cURL to Slack, email, or another app',
+                    title: s.shareCurlOptionTitle,
+                    subtitle: s.shareCurlOptionSubtitle,
                     onTap: () => _shareText(context, curl),
                   ),
                 ],
                 _optionTile(
                   p,
                   icon: Icons.copy_all_outlined,
-                  title: 'Copy as Text',
-                  subtitle: 'Full formatted report to clipboard',
-                  onTap: () => _copy(context, 'Report', _plainText()),
+                  title: s.copyTextTitle,
+                  subtitle: s.copyTextSubtitle,
+                  onTap: () => _copy(context, s.copiedToClipboard(s.reportLabel), _plainText()),
                 ),
                 _optionTile(
                   p,
                   icon: Icons.text_snippet_outlined,
-                  title: 'Share as Text',
-                  subtitle: 'Share readable summary with other apps',
+                  title: s.shareTextOptionTitle,
+                  subtitle: s.shareTextOptionSubtitle,
                   onTap: () => _shareText(context, _plainText()),
                 ),
                 _optionTile(
                   p,
                   icon: Icons.data_object,
-                  title: 'Share as JSON File',
+                  title: s.shareJsonFileTitle,
                   subtitle: _fileName('json'),
                   onTap: () => _shareFile(
                     context,
@@ -208,7 +213,7 @@ class _ShareOptionsSheet extends StatelessWidget {
                 _optionTile(
                   p,
                   icon: Icons.description_outlined,
-                  title: 'Share as Text File',
+                  title: s.shareTextFileTitle,
                   subtitle: _fileName('txt'),
                   onTap: () => _shareFile(
                     context,

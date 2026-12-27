@@ -48,60 +48,67 @@ void main() {
       );
     });
 
-    test('filters unified feed items identically to Android InspectorState', () {
-      AppTrace.instance.store.add(
-        NetworkLog(
-          id: 'n1',
-          method: 'GET',
-          url: 'https://api.example.com/v1/users',
-          requestTime: DateTime(2026, 12, 23, 12, 0),
-          statusCode: 200,
-        ),
-      );
-      AppTrace.instance.store.add(
-        NetworkLog(
-          id: 'n2',
-          method: 'POST',
-          url: 'https://api.example.com/v1/checkout',
-          requestTime: DateTime(2026, 12, 23, 12, 1),
-          statusCode: 500,
-        ),
-      );
-      AppTrace.logCrash(StateError('boom'), null);
-      AppTrace.logAnr('blocked', blockedMs: 5000);
+    test(
+      'filters unified feed items identically to Android InspectorState',
+      () {
+        AppTrace.instance.store.add(
+          NetworkLog(
+            id: 'n1',
+            method: 'GET',
+            url: 'https://api.example.com/v1/users',
+            requestTime: DateTime(2026, 12, 23, 12, 0),
+            statusCode: 200,
+          ),
+        );
+        AppTrace.instance.store.add(
+          NetworkLog(
+            id: 'n2',
+            method: 'POST',
+            url: 'https://api.example.com/v1/checkout',
+            requestTime: DateTime(2026, 12, 23, 12, 1),
+            statusCode: 500,
+          ),
+        );
+        AppTrace.logCrash(StateError('boom'), null);
+        AppTrace.logAnr('blocked', blockedMs: 5000);
 
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
 
-      final notifier = container.read(inspectorNotifierProvider.notifier);
-      final state = container.read(inspectorNotifierProvider);
+        final notifier = container.read(inspectorNotifierProvider.notifier);
+        final state = container.read(inspectorNotifierProvider);
 
-      expect(state.crashCount, 1);
-      expect(state.anrCount, 1);
-      expect(state.alertCount, 3); // 500 + crash + anr
+        expect(state.crashCount, 1);
+        expect(state.anrCount, 1);
+        expect(state.alertCount, 3); // 500 + crash + anr
 
-      expect(
-        state.filteredItemsFor(const FeedPageSpec(filter: FeedFilter.all)).length,
-        4,
-      );
-      expect(
-        state.filteredItemsFor(const FeedPageSpec(filter: FeedFilter.crash)).length,
-        1,
-      );
+        expect(
+          state
+              .filteredItemsFor(const FeedPageSpec(filter: FeedFilter.all))
+              .length,
+          4,
+        );
+        expect(
+          state
+              .filteredItemsFor(const FeedPageSpec(filter: FeedFilter.crash))
+              .length,
+          1,
+        );
 
-      notifier.dispatch(const SelectHttpMethod('POST'));
-      final postOnly = container
-          .read(inspectorNotifierProvider)
-          .filteredItemsFor(const FeedPageSpec(filter: FeedFilter.http));
-      expect(postOnly.map((e) => e.id).toList(), ['n2']);
+        notifier.dispatch(const SelectHttpMethod('POST'));
+        final postOnly = container
+            .read(inspectorNotifierProvider)
+            .filteredItemsFor(const FeedPageSpec(filter: FeedFilter.http));
+        expect(postOnly.map((e) => e.id).toList(), ['n2']);
 
-      notifier.dispatch(const SelectHttpMethod('ALL'));
-      notifier.dispatch(const UpdateFeedSearch('users'));
-      final searched = container
-          .read(inspectorNotifierProvider)
-          .filteredItemsFor(const FeedPageSpec(filter: FeedFilter.all));
-      expect(searched.map((e) => e.id).toList(), ['n1']);
-    });
+        notifier.dispatch(const SelectHttpMethod('ALL'));
+        notifier.dispatch(const UpdateFeedSearch('users'));
+        final searched = container
+            .read(inspectorNotifierProvider)
+            .filteredItemsFor(const FeedPageSpec(filter: FeedFilter.all));
+        expect(searched.map((e) => e.id).toList(), ['n1']);
+      },
+    );
 
     test('delegates mock and clear intents through InspectorUseCases', () {
       final container = ProviderContainer();
@@ -159,37 +166,79 @@ void main() {
       );
     });
 
-    test('DeleteFeedItems removes targeted logs/events and clears seen IDs', () {
-      AppTrace.instance.store.add(
-        NetworkLog(
-          id: 'l1',
-          method: 'GET',
-          url: 'https://api.example.com/a',
-          requestTime: DateTime(2026, 12, 24, 7, 0),
-          statusCode: 200,
-        ),
+    test(
+      'DeleteFeedItems removes targeted logs/events and clears seen IDs',
+      () {
+        AppTrace.instance.store.add(
+          NetworkLog(
+            id: 'l1',
+            method: 'GET',
+            url: 'https://api.example.com/a',
+            requestTime: DateTime(2026, 12, 24, 7, 0),
+            statusCode: 200,
+          ),
+        );
+        AppTrace.instance.store.add(
+          NetworkLog(
+            id: 'l2',
+            method: 'POST',
+            url: 'https://api.example.com/b',
+            requestTime: DateTime(2026, 12, 24, 7, 1),
+            statusCode: 201,
+          ),
+        );
+        AppTrace.logEvent('evt_keep');
+        final eventId = AppTrace.events.first.id;
+
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+
+        final notifier = container.read(inspectorNotifierProvider.notifier);
+        notifier.dispatch(const MarkItemSeen('l1'));
+        notifier.dispatch(MarkItemSeen(eventId));
+        notifier.dispatch(
+          DeleteFeedItems(logIds: const {'l1'}, eventIds: {eventId}),
+        );
+
+        expect(AppTrace.instance.store.logs.map((l) => l.id).toList(), ['l2']);
+        expect(AppTrace.events, isEmpty);
+        expect(container.read(inspectorNotifierProvider).seenItemIds, isEmpty);
+      },
+    );
+
+    test('hub tab and feed page selection clamp to valid bounds', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(inspectorNotifierProvider.notifier);
+
+      notifier.dispatch(const SelectHubTab(99));
+      expect(container.read(inspectorNotifierProvider).activeHubTab, 4);
+      notifier.dispatch(const SelectHubTab(-3));
+      expect(container.read(inspectorNotifierProvider).activeHubTab, 0);
+
+      notifier.dispatch(const SelectFeedPage(999));
+      expect(
+        container.read(inspectorNotifierProvider).activeFeedPageIndex,
+        InspectorState.feedPages.length - 1,
       );
-      AppTrace.instance.store.add(
-        NetworkLog(
-          id: 'l2',
-          method: 'POST',
-          url: 'https://api.example.com/b',
-          requestTime: DateTime(2026, 12, 24, 7, 1),
-          statusCode: 201,
-        ),
-      );
-      AppTrace.logEvent('evt_keep');
+      notifier.dispatch(const SelectFeedPage(-5));
+      expect(container.read(inspectorNotifierProvider).activeFeedPageIndex, 0);
+    });
+
+    test('MarkItemSeen is idempotent and ClearFeed resets seen IDs', () {
+      AppTrace.logEvent('evt_seen');
       final eventId = AppTrace.events.first.id;
 
       final container = ProviderContainer();
       addTearDown(container.dispose);
-
       final notifier = container.read(inspectorNotifierProvider.notifier);
-      notifier.dispatch(const MarkItemSeen('l1'));
-      notifier.dispatch(MarkItemSeen(eventId));
-      notifier.dispatch(DeleteFeedItems(logIds: const {'l1'}, eventIds: {eventId}));
 
-      expect(AppTrace.instance.store.logs.map((l) => l.id).toList(), ['l2']);
+      notifier.dispatch(const MarkItemSeen('log_x'));
+      notifier.dispatch(const MarkItemSeen('log_x'));
+      expect(container.read(inspectorNotifierProvider).seenItemIds, {'log_x'});
+
+      notifier.dispatch(MarkItemSeen(eventId));
+      notifier.dispatch(const ClearFeed());
       expect(AppTrace.events, isEmpty);
       expect(container.read(inspectorNotifierProvider).seenItemIds, isEmpty);
     });
@@ -218,10 +267,11 @@ void main() {
       expect(differentPath.conflictsWith(activeGet), isFalse);
       expect(activeGet.conflictsWith(activeGet), isFalse);
       expect(
-        MockRule.findConflictingActive(
+        MockRule.findConflictingActive(disabledPost, const [
+          activeGet,
           disabledPost,
-          const [activeGet, disabledPost, differentPath],
-        ).map((r) => r.id).toList(),
+          differentPath,
+        ]).map((r) => r.id).toList(),
         ['m1'],
       );
     });

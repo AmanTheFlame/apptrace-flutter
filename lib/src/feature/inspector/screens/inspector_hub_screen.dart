@@ -12,7 +12,7 @@ import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 
 import 'package:apptrace_flutter/src/feature/db/apptrace_feature_db.dart';
-import 'package:apptrace_flutter/src/feature/devtools/apptrace_feature_devtools.dart';
+import 'package:apptrace_flutter/src/feature/curl/apptrace_feature_curl.dart';
 import 'package:apptrace_flutter/src/feature/mock/apptrace_feature_mock.dart';
 import 'package:apptrace_flutter/src/feature/settings/apptrace_feature_settings.dart';
 import 'package:apptrace_flutter/src/feature/feed/apptrace_feature_feed.dart';
@@ -25,13 +25,15 @@ import 'package:apptrace_flutter/src/feature/feed/apptrace_feature_feed.dart';
 class AppTraceInspectorHub extends StatelessWidget {
   final String title;
   final String? subtitle;
-  final int initialTab;
+
+  /// Tab to select on open. When null, the last active tab is restored.
+  final int? initialTab;
 
   const AppTraceInspectorHub({
     super.key,
     this.title = 'AppTrace',
     this.subtitle,
-    this.initialTab = 0,
+    this.initialTab,
   });
 
   /// Convenience helper to push [AppTraceInspectorHub] onto the nearest [Navigator].
@@ -39,7 +41,7 @@ class AppTraceInspectorHub extends StatelessWidget {
     BuildContext context, {
     String title = 'AppTrace',
     String? subtitle,
-    int initialTab = 0,
+    int? initialTab,
   }) {
     return Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
@@ -67,12 +69,12 @@ class AppTraceInspectorHub extends StatelessWidget {
 class _InspectorHubBody extends ConsumerStatefulWidget {
   final String title;
   final String? subtitle;
-  final int initialTab;
+  final int? initialTab;
 
   const _InspectorHubBody({
     required this.title,
     this.subtitle,
-    required this.initialTab,
+    this.initialTab,
   });
 
   @override
@@ -80,23 +82,60 @@ class _InspectorHubBody extends ConsumerStatefulWidget {
 }
 
 class _InspectorHubBodyState extends ConsumerState<_InspectorHubBody> {
-  late int _activeTab;
+  int get _activeTab => ref.watch(inspectorNotifierProvider).activeHubTab;
 
   @override
   void initState() {
     super.initState();
-    _activeTab = widget.initialTab.clamp(0, 4);
+    final initial = widget.initialTab;
+    if (initial != null) {
+      ref
+          .read(inspectorNotifierProvider.notifier)
+          .dispatch(SelectHubTab(initial.clamp(0, 4)));
+    }
   }
 
+  /// Switches hub tabs. Leaving the Activity tab closes search, matching Android.
   void _switchTab(int index) {
     if (index == _activeTab) return;
-    setState(() => _activeTab = index);
+    final notifier = ref.read(inspectorNotifierProvider.notifier);
+    if (ref.read(inspectorNotifierProvider).showFeedSearch) {
+      notifier.dispatch(const ToggleFeedSearch());
+    }
+    notifier.dispatch(SelectHubTab(index));
+  }
+
+  Future<void> _clearFeed(
+    AppTracePalette p,
+    AppTraceSettings settings,
+    List<NetworkLog> logs,
+    List<TraceEvent> events,
+  ) async {
+    final notifier = ref.read(inspectorNotifierProvider.notifier);
+    if (!settings.confirmBeforeClear) {
+      notifier.dispatch(const ClearFeed());
+      return;
+    }
+    final result = await showClearFeedConfirmSheet(
+      context,
+      palette: p,
+      logCount: logs.length,
+      eventCount: events.length,
+    );
+    if (result == null || !mounted) return;
+    if (result.doNotAskAgain) {
+      notifier.dispatch(
+        UpdateSettingsIntent((c) => c.copyWith(confirmBeforeClear: false)),
+      );
+    }
+    notifier.dispatch(const ClearFeed());
   }
 
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(appTraceSettingsProvider);
     final isPaused = ref.watch(appTracePausedProvider);
+    final isLoading = ref.watch(networkLogsProvider).isLoading;
     final logs =
         ref.watch(networkLogsProvider).valueOrNull ??
         ref.watch(networkLogRepositoryProvider).logs;
@@ -159,11 +198,14 @@ class _InspectorHubBodyState extends ConsumerState<_InspectorHubBody> {
                     logs: logs,
                     events: events,
                     padding: tabPadding,
+                    isLoading: isLoading,
                     onOpenSettings: () => _switchTab(4),
                     onDeleteItems: (logIds, eventIds) {
-                      ref.read(inspectorNotifierProvider.notifier).dispatch(
-                        DeleteFeedItems(logIds: logIds, eventIds: eventIds),
-                      );
+                      ref
+                          .read(inspectorNotifierProvider.notifier)
+                          .dispatch(
+                            DeleteFeedItems(logIds: logIds, eventIds: eventIds),
+                          );
                     },
                   ),
                   AppTraceMocksTab(
@@ -177,17 +219,16 @@ class _InspectorHubBodyState extends ConsumerState<_InspectorHubBody> {
                     tables: dbTables,
                     padding: tabPadding,
                     strings: s,
-                    initialTabIndex: ref.read(inspectorNotifierProvider).activeDbTab,
+                    initialTabIndex: ref
+                        .read(inspectorNotifierProvider)
+                        .activeDbTab,
                     onTabChanged: (index) {
                       ref
                           .read(inspectorNotifierProvider.notifier)
                           .dispatch(SelectDbTab(index));
                     },
                   ),
-                  AppTraceCurlTab(
-                    palette: palette,
-                    padding: tabPadding,
-                  ),
+                  CurlTab(palette: palette),
                   AppTraceSettingsTab(
                     palette: palette,
                     settings: settings,
@@ -291,10 +332,9 @@ class _InspectorHubBodyState extends ConsumerState<_InspectorHubBody> {
                     Flexible(
                       child: Text(
                         widget.title,
-                        style: AppTraceTokens.titleLg(barFg).copyWith(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 18,
-                        ),
+                        style: AppTraceTokens.titleLg(
+                          barFg,
+                        ).copyWith(fontWeight: FontWeight.w700, fontSize: 18),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -371,14 +411,11 @@ class _InspectorHubBodyState extends ConsumerState<_InspectorHubBody> {
                   : null,
             ),
             IconButton(
-              tooltip: isPaused ? s.resumeCapture : s.pauseCapture,
-              icon: Icon(
-                isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
-                color: isPaused && !p.isDark ? const Color(0xFFFCD34D) : barFg,
-                size: 20,
-              ),
-              onPressed: () =>
-                  ref.read(appTracePausedProvider.notifier).toggle(),
+              tooltip: s.actionSearch,
+              icon: Icon(Icons.search_rounded, color: barFg, size: 20),
+              onPressed: () => ref
+                  .read(inspectorNotifierProvider.notifier)
+                  .dispatch(const ToggleFeedSearch()),
             ),
             IconButton(
               tooltip: s.clearFeed,
@@ -390,17 +427,12 @@ class _InspectorHubBodyState extends ConsumerState<_InspectorHubBody> {
                 size: 20,
               ),
               onPressed: (logs.isNotEmpty || events.isNotEmpty)
-                  ? () async {
-                      final confirmed = await showClearFeedConfirmSheet(
-                        context,
-                        palette: p,
-                        logCount: logs.length,
-                        eventCount: events.length,
-                      );
-                      if (confirmed == true) {
-                        ref.read(clearInspectorDataUseCaseProvider)();
-                      }
-                    }
+                  ? () => _clearFeed(
+                      p,
+                      ref.read(appTraceSettingsProvider),
+                      logs,
+                      events,
+                    )
                   : null,
             ),
           ] else if (_activeTab == 2) ...[
@@ -459,32 +491,12 @@ class _InspectorHubBodyState extends ConsumerState<_InspectorHubBody> {
             p,
             index: 0,
             icon: Icons.swap_vert_rounded,
-            label: s.tabFeed,
+            label: s.tabActivity,
           ),
-          _navItem(
-            p,
-            index: 1,
-            icon: Icons.science_rounded,
-            label: s.tabMocks,
-          ),
-          _navItem(
-            p,
-            index: 2,
-            icon: Icons.storage_rounded,
-            label: s.tabDb,
-          ),
-          _navItem(
-            p,
-            index: 3,
-            icon: Icons.send_rounded,
-            label: 'cURL',
-          ),
-          _navItem(
-            p,
-            index: 4,
-            icon: Icons.tune_rounded,
-            label: s.tabSettings,
-          ),
+          _navItem(p, index: 1, icon: Icons.science_rounded, label: s.tabMocks),
+          _navItem(p, index: 2, icon: Icons.storage_rounded, label: s.tabDb),
+          _navItem(p, index: 3, icon: Icons.send_rounded, label: 'cURL'),
+          _navItem(p, index: 4, icon: Icons.tune_rounded, label: s.tabSettings),
         ],
       ),
     );

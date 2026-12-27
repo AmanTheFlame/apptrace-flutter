@@ -273,6 +273,10 @@ class _DemoHomeScreenState extends State<DemoHomeScreen> {
           statusCode: 200,
           delayMs: 120,
           responseBody: '{"id":1,"title":"Mocked iPhone 99 Pro","price":0,"mocked":true,"note":"Served by AppTrace Mock Engine"}',
+          responseHeaders: const {
+            'content-type': 'application/json',
+            'x-apptrace-mock': 'true',
+          },
         ),
       );
     } else {

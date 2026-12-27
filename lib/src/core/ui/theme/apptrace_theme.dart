@@ -39,6 +39,9 @@ class AppTracePalette {
   final Color outline;
   final Color outlineVariant;
 
+  final Color disabledContainerColor;
+  final Color disabledContentColor;
+
   const AppTracePalette({
     required this.brightness,
     required this.primary,
@@ -65,6 +68,8 @@ class AppTracePalette {
     required this.onSurfaceVariant,
     required this.outline,
     required this.outlineVariant,
+    required this.disabledContainerColor,
+    required this.disabledContentColor,
   });
 
   static const AppTracePalette light = AppTracePalette(
@@ -93,6 +98,8 @@ class AppTracePalette {
     onSurfaceVariant: Color(0xFF424656),
     outline: Color(0xFF737687),
     outlineVariant: Color(0xFFC3C6D8),
+    disabledContainerColor: Color(0xFFE2E4EE),
+    disabledContentColor: Color(0xFF6B7082),
   );
 
   static const AppTracePalette dark = AppTracePalette(
@@ -121,6 +128,8 @@ class AppTracePalette {
     onSurfaceVariant: Color(0xFFC3C6D8),
     outline: Color(0xFF8C90A2),
     outlineVariant: Color(0xFF424656),
+    disabledContainerColor: Color(0xFF2C303D),
+    disabledContentColor: Color(0xFF8C92A8),
   );
 
   Color toneFg(AppTraceTone tone) {

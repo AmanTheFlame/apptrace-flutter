@@ -9,3 +9,6 @@ export 'repositories/in_memory_mock_rule_repository.dart';
 export 'repositories/in_memory_network_log_repository.dart';
 export 'repositories/in_memory_settings_repository.dart';
 export 'repositories/in_memory_trace_event_repository.dart';
+export 'scanner/shared_prefs_db_scanner.dart';
+export 'service/crash/apptrace_crash_handler.dart';
+export 'service/watchdog/apptrace_anr_watchdog.dart';

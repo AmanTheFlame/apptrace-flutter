@@ -1,9 +1,18 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:apptrace_flutter/src/core/common/apptrace_core_common.dart';
+import 'package:apptrace_flutter/src/data/repositories/shared_prefs_settings_repository.dart';
+import 'package:apptrace_flutter/src/data/scanner/shared_prefs_db_scanner.dart';
+import 'package:apptrace_flutter/src/data/security/apptrace_crypto.dart';
+import 'package:apptrace_flutter/src/data/service/crash/apptrace_crash_handler.dart';
+import 'package:apptrace_flutter/src/data/service/watchdog/apptrace_anr_watchdog.dart';
+import 'package:apptrace_flutter/src/data/storage/apptrace_json_store.dart';
+import 'package:apptrace_flutter/src/data/storage/network_log_storage.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'notifications/apptrace_notification_service.dart';
 import 'repositories/in_memory_local_db_repository.dart';
@@ -25,17 +34,63 @@ class AppTraceCore {
   AppTraceConfig _config = const AppTraceConfig();
   final ValueNotifier<AppTraceConfig> configListenable =
       ValueNotifier<AppTraceConfig>(const AppTraceConfig());
-  late final NetworkLogRepository store = InMemoryNetworkLogRepository(
+  late final AppTraceStore networkStore = AppTraceStore(
     maxLogs: _config.maxLogs,
   );
+  NetworkLogRepository get store => networkStore;
   late final TraceEventRepository eventStore = InMemoryTraceEventRepository(
     maxEvents: _config.maxLogs,
   );
   final MockRuleRepository mockStore = InMemoryMockRuleRepository();
   final LocalDbRepository dbStore = InMemoryLocalDbRepository();
-  final SettingsRepository settingsRepository = InMemorySettingsRepository();
+  SettingsRepository settingsRepository = InMemorySettingsRepository();
   final AppTraceNotificationService notifications =
       AppTraceNotificationService();
+  final LocalDbScanner dbScanner = SharedPrefsDbScanner();
+
+  late final CrashHandler _crashHandler = AppTraceCrashHandler(
+    onCrash: (error, stackTrace) =>
+        logCrash(error, stackTrace, subtitle: 'main isolate'),
+  );
+  late final AnrWatchdog _anrWatchdog = AppTraceAnrWatchdog(
+    thresholdMsProvider: () =>
+        AppTraceAnrWatchdog.thresholdMsFromMinutes(
+          settingsRepository.current.anrThresholdMinutes,
+        ),
+    onAnr: (blockedMs) => logAnr(
+      'Main Thread Blocked ($blockedMs ms)',
+      blockedMs: blockedMs,
+    ),
+  );
+
+  /// Enables on-device persistence, equivalent to Android's file-backed stores.
+  ///
+  /// Settings go to SharedPreferences (`apptrace_settings`). Network logs and
+  /// bodies go to encrypted files under `<support dir>/apptrace/`, matching
+  /// Android's `filesDir/apptrace` layout. Mock rules and trace events remain
+  /// in memory.
+  static Future<void> enablePersistence({Directory? directory}) async {
+    final core = instance;
+    final root =
+        directory ??
+        Directory(
+          '${(await getApplicationSupportDirectory()).path}/apptrace',
+        );
+    core.settingsRepository = await SharedPrefsSettingsRepository.open();
+    final crypto = AppTraceCrypto(root);
+    await core.networkStore.attachStorage(
+      NetworkLogStorage(
+        index: AppTraceJsonStore(
+          File('${root.path}/network_logs.json'),
+          crypto,
+        ),
+        bodies: NetworkBodyStore(
+          Directory('${root.path}/network_bodies'),
+          crypto,
+        ),
+      ),
+    );
+  }
 
   /// Reactive Inspector Hub UI settings.
   ValueListenable<AppTraceSettings> get settings =>
@@ -73,19 +128,63 @@ class AppTraceCore {
   bool get isCapturing => _config.enabled && !paused.value;
 
   /// Initializes or updates [AppTraceCore] configuration.
-  static void init({AppTraceConfig config = const AppTraceConfig()}) {
-    instance._config = config;
-    instance.configListenable.value = config;
-    instance.store.maxLogs = config.maxLogs;
-    instance.eventStore.maxEvents = config.maxLogs;
+  ///
+  /// [enableCrashHandler] and [enableAnrWatchdog] install or remove the global
+  /// crash hook and the main-isolate watchdog, matching Android's `init` flags.
+  static void init({
+    AppTraceConfig config = const AppTraceConfig(),
+    bool enableCrashHandler = true,
+    bool enableAnrWatchdog = true,
+  }) {
+    instance._applyConfig(config);
+    instance._applyRuntimeHooks(
+      enableCrashHandler: enableCrashHandler,
+      enableAnrWatchdog: enableAnrWatchdog,
+    );
   }
 
   /// Updates the live configuration using [transform].
   static void updateConfig(
     AppTraceConfig Function(AppTraceConfig current) transform,
   ) {
-    final next = transform(instance._config);
-    init(config: next);
+    instance._applyConfig(transform(instance._config));
+  }
+
+  /// Stops the ANR watchdog and removes the crash hook.
+  static Future<void> shutdown() async {
+    instance._crashHandler.uninstall();
+    await instance._anrWatchdog.stop();
+  }
+
+  /// Re-scans local storage through [dbScanner] and upserts the discovered tables.
+  static Future<void> refreshDbTables() async {
+    final tables = await instance.dbScanner.scan();
+    for (final table in tables) {
+      instance.dbStore.upsertTable(table);
+    }
+  }
+
+  void _applyConfig(AppTraceConfig config) {
+    _config = config;
+    configListenable.value = config;
+    store.maxLogs = config.maxLogs;
+    eventStore.maxEvents = config.maxLogs;
+  }
+
+  void _applyRuntimeHooks({
+    required bool enableCrashHandler,
+    required bool enableAnrWatchdog,
+  }) {
+    if (enableCrashHandler) {
+      _crashHandler.install();
+    } else {
+      _crashHandler.uninstall();
+    }
+    if (enableAnrWatchdog) {
+      unawaited(_anrWatchdog.start());
+    } else {
+      unawaited(_anrWatchdog.stop());
+    }
   }
 
   /// Updates Inspector Hub UI settings using [transform].

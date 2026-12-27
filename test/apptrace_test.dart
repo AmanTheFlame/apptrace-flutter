@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:apptrace_flutter/apptrace_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -273,7 +274,7 @@ void main() {
 
       // Feed tab visible
       expect(find.text('AppTrace'), findsOneWidget);
-      expect(find.text('/v2/checkout/confirm'), findsOneWidget);
+      expect(find.textContaining('/v2/checkout/confirm'), findsOneWidget);
       expect(find.text('Main Thread Blocked (5,420 ms)'), findsOneWidget);
 
       // Switch to Mocks tab
@@ -286,7 +287,12 @@ void main() {
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
       expect(find.text('THEME & APPEARANCE'), findsOneWidget);
-      expect(find.text('LAUNCHER & NOTIFICATION'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('PERMISSIONS'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.text('PERMISSIONS'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('CAPTURE & PRIVACY'),
         200,
@@ -318,18 +324,20 @@ void main() {
         );
 
         await tester.pumpWidget(
-          MaterialApp(
-            home: AppTraceActionDetailScreen.network(
-              log: log,
-              palette: AppTracePalette.light,
-              feedCount: 12,
+          ProviderScope(
+            child: MaterialApp(
+              home: AppTraceActionDetailScreen.network(
+                log: log,
+                palette: AppTracePalette.light,
+                feedCount: 12,
+              ),
             ),
           ),
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Share'), findsOneWidget);
-        expect(find.text('Latency Breakdown'), findsOneWidget);
+        expect(find.byTooltip('Share'), findsOneWidget);
+        expect(find.text('Latency'), findsOneWidget);
         expect(find.text('Feed (12)'), findsNothing);
 
         await tester.tap(find.text('Request'));
@@ -344,10 +352,6 @@ void main() {
         expect(find.textContaining('Response Headers'), findsOneWidget);
         expect(find.textContaining('ord_554'), findsOneWidget);
 
-        await tester.tap(find.text('Timing'));
-        await tester.pumpAndSettle();
-        expect(find.text('Detailed Waterfall'), findsOneWidget);
-
         await tester.tap(find.text('Mock'));
         await tester.pumpAndSettle();
         expect(find.text('Mock This Endpoint'), findsOneWidget);
@@ -357,7 +361,7 @@ void main() {
         expect(find.text('Matched Path'), findsOneWidget);
 
         // Open search and verify live match counter
-        await tester.tap(find.byTooltip('Search details'));
+        await tester.tap(find.byTooltip('Search headers, URL, body…'));
         await tester.pumpAndSettle();
         await tester.enterText(
           find.byWidgetPredicate(
@@ -369,7 +373,7 @@ void main() {
           'crt_881',
         );
         await tester.pumpAndSettle();
-        expect(find.text('1 match'), findsOneWidget);
+        expect(find.text('1 / 1 matches'), findsOneWidget);
       },
     );
   });

@@ -33,7 +33,9 @@ class _AppTraceIoHttpClient implements HttpClient {
   @override
   Future<HttpClientRequest> openUrl(String method, Uri url) async {
     final upperMethod = method.toUpperCase();
-    final mock = _trace.mockStore.findMatch(upperMethod, url.toString());
+    final mock = _trace.config.enabled
+        ? _trace.mockStore.findMatch(upperMethod, url.toString())
+        : null;
     if (mock != null) {
       return _MockIoHttpClientRequest(upperMethod, url, mock, _trace);
     }

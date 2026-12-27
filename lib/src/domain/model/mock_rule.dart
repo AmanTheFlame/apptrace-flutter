@@ -12,16 +12,14 @@ class MockRule {
   const MockRule({
     required this.id,
     this.enabled = true,
-    required this.method,
+    this.method = 'GET',
     required this.pathPattern,
     this.statusCode = 200,
     this.delayMs = 0,
-    this.responseBody = '{"mocked":true}',
-    this.responseHeaders = const {
-      'content-type': 'application/json',
-      'x-apptrace-mock': 'true',
-    },
+    this.responseBody = '{}',
+    this.responseHeaders = const {'content-type': 'application/json'},
   });
+
 
   /// Returns `true` when this enabled rule matches [requestMethod] and [url].
   bool matches(String requestMethod, String url) {
