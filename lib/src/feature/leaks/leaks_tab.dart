@@ -40,10 +40,14 @@ class _LeaksTabState extends ConsumerState<LeaksTab> {
     super.dispose();
   }
 
+  LeaksStrings get _readStrings =>
+      LeaksStrings.of(ref.read(appTraceSettingsProvider).language);
+
   void _copy(LeakReport report) {
     Clipboard.setData(ClipboardData(text: report.toSummary()));
+    final s = _readStrings;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(content: Text(LeaksStrings.copied(LeaksStrings.reportLabel))),
+      SnackBar(content: Text(s.copied(s.reportLabel))),
     );
   }
 
@@ -55,23 +59,26 @@ class _LeaksTabState extends ConsumerState<LeaksTab> {
     final groupEnabled = ref.watch(
       appTraceSettingsProvider.select((s) => s.groupLeaksItemsEnabled),
     );
+    final s = LeaksStrings.of(
+      ref.watch(appTraceSettingsProvider.select((settings) => settings.language)),
+    );
     final leaks = state.leaks;
 
     return Column(
       children: [
         CommonSummaryBar(
-          title: LeaksStrings.watchingTitle(state.watchingCount, leaks.length),
+          title: s.watchingTitle(state.watchingCount, leaks.length),
           titleColor: leaks.isNotEmpty ? p.error : p.onSurfaceVariant,
           palette: p,
           trailing: [
             LeaksActionText(
-              label: LeaksStrings.checkNow,
+              label: s.checkNow,
               color: p.primary,
               onPressed: notifier.checkNow,
             ),
             if (leaks.isNotEmpty)
               LeaksActionText(
-                label: LeaksStrings.clear,
+                label: s.clear,
                 color: p.onSurfaceVariant,
                 onPressed: notifier.clear,
               ),
@@ -87,8 +94,8 @@ class _LeaksTabState extends ConsumerState<LeaksTab> {
               ? Center(
                   child: CommonEmptyState(
                     icon: Icons.bug_report_rounded,
-                    title: LeaksStrings.emptyTitle,
-                    subtitle: LeaksStrings.emptySubtitle,
+                    title: s.emptyTitle,
+                    subtitle: s.emptySubtitle,
                     palette: p,
                     padding: const EdgeInsets.all(24),
                   ),
@@ -101,6 +108,7 @@ class _LeaksTabState extends ConsumerState<LeaksTab> {
                               controller: _scrollController,
                               leaks: leaks,
                               palette: p,
+                              strings: s,
                               expandedGroups: _expandedGroups,
                               onToggleGroup: (className, expanded) =>
                                   setState(() {
@@ -116,6 +124,7 @@ class _LeaksTabState extends ConsumerState<LeaksTab> {
                                 key: ValueKey(leaks[index].id),
                                 report: leaks[index],
                                 palette: p,
+                                strings: s,
                                 onCopy: () => _copy(leaks[index]),
                               ),
                             ),

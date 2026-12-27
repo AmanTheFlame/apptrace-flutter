@@ -35,6 +35,7 @@ class AppTraceMocksTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = palette;
+    final s = MockStrings.of(ref.watch(appTraceSettingsProvider).language);
     final tabState = ref.watch(mocksTabProvider);
     final tab = ref.read(mocksTabProvider.notifier);
     final actions = ref.read(mocksActionsProvider);
@@ -70,8 +71,8 @@ class AppTraceMocksTab extends ConsumerWidget {
       if (count == 0) return;
       final confirmed = await showDeleteConfirmBottomSheet(
         context,
-        title: MockStrings.format(MockStrings.deleteTitle, [count]),
-        message: MockStrings.deleteMessage,
+        title: s.deleteTitle(count),
+        message: s.deleteMessage,
         palette: p,
       );
       if (confirmed != true) return;
@@ -82,11 +83,8 @@ class AppTraceMocksTab extends ConsumerWidget {
     }
 
     final summaryTitle = activeCount > 0
-        ? MockStrings.format(MockStrings.activeSummary, [
-            activeCount,
-            rules.length,
-          ])
-        : MockStrings.format(MockStrings.ruleCount, [rules.length]);
+        ? s.activeSummary(activeCount, rules.length)
+        : s.ruleCount(rules.length);
 
     return PopScope(
       canPop: !isSelecting,
@@ -101,8 +99,7 @@ class AppTraceMocksTab extends ConsumerWidget {
             if (isSelecting)
               CommonSelectionBar(
                 selectedCount: selected.length,
-                allSelected:
-                    allIds.isNotEmpty && selected.containsAll(allIds),
+                allSelected: allIds.isNotEmpty && selected.containsAll(allIds),
                 palette: p,
                 strings: strings,
                 onToggleSelectAll: () => tab.toggleSelectAll(allIds),
@@ -117,7 +114,7 @@ class AppTraceMocksTab extends ConsumerWidget {
                     onPressed: () => openMockRuleEditor(context, palette: p),
                     icon: Icon(Icons.add_rounded, size: 16, color: p.primary),
                     label: Text(
-                      MockStrings.newRule,
+                      s.newRule,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -130,8 +127,8 @@ class AppTraceMocksTab extends ConsumerWidget {
             if (groups.isEmpty)
               CommonEmptyState(
                 icon: Icons.science_rounded,
-                title: MockStrings.emptyTitle,
-                subtitle: MockStrings.emptySubtitle,
+                title: s.emptyTitle,
+                subtitle: s.emptySubtitle,
                 palette: p,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 24,

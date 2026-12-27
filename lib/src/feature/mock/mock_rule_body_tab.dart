@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
+import 'package:apptrace_flutter/src/data/di/apptrace_providers.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,15 +16,12 @@ class MockRuleBodyTab extends ConsumerWidget {
   final AppTracePalette palette;
   final MockRule? seed;
 
-  const MockRuleBodyTab({
-    super.key,
-    required this.palette,
-    required this.seed,
-  });
+  const MockRuleBodyTab({super.key, required this.palette, required this.seed});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = palette;
+    final s = MockStrings.of(ref.watch(appTraceSettingsProvider).language);
     final provider = mockRuleEditorProvider(seed);
     final draft = ref.watch(provider);
     final notifier = ref.read(provider.notifier);
@@ -39,13 +37,13 @@ class MockRuleBodyTab extends ConsumerWidget {
             palette: p,
             items: MockBodyFormat.values,
             selected: draft.format,
-            labelOf: (format) => format.label,
+            labelOf: s.formatLabel,
             onSelect: notifier.setFormat,
           ),
           if (isJson) ...[
             const SizedBox(height: 8),
             Text(
-              jsonValid ? MockStrings.validJson : MockStrings.invalidJson,
+              jsonValid ? s.validJson : s.invalidJson,
               style: TextStyle(
                 color: jsonValid ? p.success : p.error,
                 fontSize: 12,
@@ -57,7 +55,7 @@ class MockRuleBodyTab extends ConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  MockStrings.bodyPayloadTitle,
+                  s.bodyPayloadTitle,
                   style: TextStyle(
                     color: p.onSurface,
                     fontWeight: FontWeight.w600,
@@ -66,19 +64,17 @@ class MockRuleBodyTab extends ConsumerWidget {
               ),
               if (isJson)
                 TextButton(
-                  onPressed: () => notifier.setBody(normalizePayloadForMock(draft.body)),
+                  onPressed: () =>
+                      notifier.setBody(normalizePayloadForMock(draft.body)),
                   child: Text(
-                    MockStrings.formatAction,
+                    s.formatAction,
                     style: TextStyle(color: p.primary),
                   ),
                 ),
               TextButton(
                 onPressed: () =>
                     Clipboard.setData(ClipboardData(text: draft.body)),
-                child: Text(
-                  MockStrings.copyAction,
-                  style: TextStyle(color: p.primary),
-                ),
+                child: Text(s.copyAction, style: TextStyle(color: p.primary)),
               ),
             ],
           ),

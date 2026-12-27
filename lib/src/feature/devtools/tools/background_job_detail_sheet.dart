@@ -6,34 +6,42 @@ import 'package:apptrace_flutter/src/core/ui/widgets/common_bottom_sheet.dart';
 
 import 'background_jobs_registry.dart';
 import 'tools_snackbar.dart';
-import 'tools_strings.dart';
+import '../devtools_strings.dart';
 
 Future<void> showBackgroundJobDetailSheet(
   BuildContext context, {
   required BackgroundJobRecord job,
   required AppTracePalette palette,
+  required DevtoolsStrings strings,
 }) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => BackgroundJobDetailSheet(job: job, palette: palette),
+    builder: (_) => BackgroundJobDetailSheet(
+      job: job,
+      palette: palette,
+      strings: strings,
+    ),
   );
 }
 
 class BackgroundJobDetailSheet extends StatelessWidget {
   final BackgroundJobRecord job;
   final AppTracePalette palette;
+  final DevtoolsStrings strings;
 
   const BackgroundJobDetailSheet({
     super.key,
     required this.job,
     required this.palette,
+    required this.strings,
   });
 
   @override
   Widget build(BuildContext context) {
     final p = palette;
+    final s = strings;
     final labelStyle = TextStyle(fontSize: 12, color: p.onSurfaceVariant);
     final valueStyle = TextStyle(fontSize: 13, color: p.onSurface);
     return CommonBottomSheet(
@@ -43,28 +51,28 @@ class BackgroundJobDetailSheet extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          _detailField(ToolsStrings.jobId, job.id, labelStyle, valueStyle),
-          _detailField(ToolsStrings.jobRetries, '${job.retryCount}', labelStyle, valueStyle),
+          _detailField(s.jobId, job.id, labelStyle, valueStyle),
+          _detailField(s.jobRetries, '${job.retryCount}', labelStyle, valueStyle),
           _detailField(
-            ToolsStrings.jobUpdated,
+            s.jobUpdated,
             formatJobReportTime(job.updatedAt),
             labelStyle,
             valueStyle,
           ),
           _detailField(
-            ToolsStrings.jobLastError,
+            s.jobLastError,
             job.lastError ?? '-',
             labelStyle,
             valueStyle,
           ),
           const SizedBox(height: 12),
-          Text(ToolsStrings.workerInfo, style: labelStyle),
+          Text(s.workerInfo, style: labelStyle),
           for (final entry in job.details.entries)
             Text('${entry.key}: ${entry.value}', style: valueStyle),
           const SizedBox(height: 12),
-          Text(ToolsStrings.workerLogs(job.logs.length), style: labelStyle),
+          Text(s.workerLogs(job.logs.length), style: labelStyle),
           if (job.logs.isEmpty)
-            Text(ToolsStrings.noExecutionLogs, style: valueStyle)
+            Text(s.noExecutionLogs, style: valueStyle)
           else
             for (final line in job.logs)
               Text(line, style: TextStyle(fontSize: 12, fontFamily: 'monospace', color: p.onSurface)),
@@ -72,9 +80,9 @@ class BackgroundJobDetailSheet extends StatelessWidget {
           OutlinedButton(
             onPressed: () {
               Clipboard.setData(ClipboardData(text: job.toReportText()));
-              showToolsMessage(context, ToolsStrings.copiedWorkerReport);
+              showToolsMessage(context, s.copiedWorkerReport);
             },
-            child: const Text(ToolsStrings.copyReport),
+            child: Text(s.copyReport),
           ),
         ],
       ),

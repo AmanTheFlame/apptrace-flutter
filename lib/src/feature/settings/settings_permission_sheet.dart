@@ -2,17 +2,18 @@ import 'package:flutter/material.dart';
 
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 
-
 /// Rationale sheet shown when a bubble or notification permission is missing.
 class SettingsPermissionSheet extends StatelessWidget {
   final AppTracePalette palette;
   final String title;
+  final String dismissLabel;
   final VoidCallback onDismiss;
 
   const SettingsPermissionSheet({
     super.key,
     required this.palette,
     required this.title,
+    required this.dismissLabel,
     required this.onDismiss,
   });
 
@@ -31,7 +32,7 @@ class SettingsPermissionSheet extends StatelessWidget {
             Align(
               alignment: Alignment.centerRight,
               child: CommonOutlinedButton(
-                label: 'Dismiss',
+                label: dismissLabel,
                 palette: p,
                 onClick: onDismiss,
               ),

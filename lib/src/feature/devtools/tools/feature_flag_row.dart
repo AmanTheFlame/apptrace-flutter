@@ -3,11 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:apptrace_flutter/src/core/ui/theme/apptrace_theme.dart';
 
 import 'feature_flag_registry.dart';
-import 'tools_strings.dart';
+import '../devtools_strings.dart';
 
 class FeatureFlagRow extends StatelessWidget {
   final FeatureFlagEntry entry;
   final AppTracePalette palette;
+  final DevtoolsStrings strings;
   final ValueChanged<bool> onSetBoolean;
   final VoidCallback onReset;
 
@@ -15,6 +16,7 @@ class FeatureFlagRow extends StatelessWidget {
     super.key,
     required this.entry,
     required this.palette,
+    required this.strings,
     required this.onSetBoolean,
     required this.onReset,
   });
@@ -22,6 +24,7 @@ class FeatureFlagRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = palette;
+    final s = strings;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -36,8 +39,8 @@ class FeatureFlagRow extends StatelessWidget {
                 ),
                 Text(
                   entry.isOverridden
-                      ? ToolsStrings.overrideValue(entry.effectiveValue)
-                      : ToolsStrings.defaultValue(entry.defaultValue),
+                      ? s.overrideValue(entry.effectiveValue)
+                      : s.defaultValue(entry.defaultValue),
                   style: TextStyle(fontSize: 11, color: p.onSurfaceVariant),
                 ),
               ],
@@ -49,7 +52,7 @@ class FeatureFlagRow extends StatelessWidget {
               onChanged: onSetBoolean,
             ),
           if (entry.isOverridden)
-            TextButton(onPressed: onReset, child: const Text(ToolsStrings.reset)),
+            TextButton(onPressed: onReset, child: Text(s.reset)),
         ],
       ),
     );

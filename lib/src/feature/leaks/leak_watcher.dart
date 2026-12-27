@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import 'leak_report.dart';
-import 'leaks_strings.dart';
 
 /// Dart port of Android's `LeakWatcher`.
 ///
@@ -40,7 +39,7 @@ class LeakWatcher extends ChangeNotifier {
   void watch(
     Object target, {
     required String name,
-    String reason = LeaksStrings.defaultReason,
+    String reason = 'Object destroyed',
   }) {
     _watched.add(
       _WatchedObject(

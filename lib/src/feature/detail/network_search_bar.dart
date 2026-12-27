@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
+import 'package:apptrace_flutter/src/data/apptrace_data.dart';
 import 'package:apptrace_flutter/src/feature/detail/detail_strings.dart';
 
 /// Search field with match counter and previous/next controls.
-class NetworkSearchBar extends StatelessWidget {
+class NetworkSearchBar extends ConsumerWidget {
   final TextEditingController controller;
   final AppTracePalette palette;
   final String query;
@@ -26,40 +28,42 @@ class NetworkSearchBar extends StatelessWidget {
     required this.onNext,
   });
 
-  String get _matchLabel {
+  String _matchLabel(DetailStrings s) {
     if (query.trim().isEmpty) return '';
-    if (matchCount == 0) return DetailStrings.noMatches;
-    return DetailStrings.matchCount(activeMatchIndex + 1, matchCount);
+    if (matchCount == 0) return s.noMatches;
+    return s.matchCount(activeMatchIndex + 1, matchCount);
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = DetailStrings.of(ref.watch(appTraceSettingsProvider).language);
+    final matchLabel = _matchLabel(s);
     return Row(
       children: [
         Expanded(
           child: CommonSearchField(
             controller: controller,
             palette: palette,
-            placeholder: DetailStrings.searchHint,
+            placeholder: s.searchHint,
             onChanged: onChanged,
             autoFocus: true,
           ),
         ),
-        if (_matchLabel.isNotEmpty)
+        if (matchLabel.isNotEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
             child: Text(
-              _matchLabel,
+              matchLabel,
               style: TextStyle(color: palette.onSurfaceVariant, fontSize: 12),
             ),
           ),
         IconButton(
-          tooltip: DetailStrings.previousMatch,
+          tooltip: s.previousMatch,
           icon: const Icon(Icons.keyboard_arrow_up),
           onPressed: matchCount > 0 ? onPrevious : null,
         ),
         IconButton(
-          tooltip: DetailStrings.nextMatch,
+          tooltip: s.nextMatch,
           icon: const Icon(Icons.keyboard_arrow_down),
           onPressed: matchCount > 0 ? onNext : null,
         ),

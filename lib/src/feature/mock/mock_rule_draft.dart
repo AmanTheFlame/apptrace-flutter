@@ -13,16 +13,7 @@ const List<String> mockHttpMethods = [
 ];
 
 /// Body format pills, matching Android's mock payload format selector.
-enum MockBodyFormat {
-  json('JSON'),
-  text('Text'),
-  xml('XML'),
-  html('HTML'),
-  empty('Empty');
-
-  final String label;
-  const MockBodyFormat(this.label);
-}
+enum MockBodyFormat { json, text, xml, html, empty }
 
 /// One editable response header row. [id] keeps widget keys stable across edits.
 class MockHeaderDraft {
@@ -30,7 +21,11 @@ class MockHeaderDraft {
   final String key;
   final String value;
 
-  const MockHeaderDraft({required this.id, required this.key, required this.value});
+  const MockHeaderDraft({
+    required this.id,
+    required this.key,
+    required this.value,
+  });
 
   MockHeaderDraft copyWith({String? key, String? value}) =>
       MockHeaderDraft(id: id, key: key ?? this.key, value: value ?? this.value);
@@ -95,7 +90,8 @@ class MockRuleDraft {
 
   /// Save and Update stay disabled unless the path, status and delay are valid.
   bool get isValid {
-    final statusOk = _statusValue != null && _statusValue! >= 100 && _statusValue! <= 599;
+    final statusOk =
+        _statusValue != null && _statusValue! >= 100 && _statusValue! <= 599;
     final trimmedDelay = delay.trim();
     final delayOk =
         trimmedDelay.isEmpty || (int.tryParse(trimmedDelay) ?? -1) >= 0;

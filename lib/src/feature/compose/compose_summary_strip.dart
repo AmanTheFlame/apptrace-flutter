@@ -7,12 +7,14 @@ class ComposeSummaryStrip extends StatelessWidget {
   final int trackedCount;
   final int unstableCount;
   final AppTracePalette palette;
+  final ComposeStrings strings;
 
   const ComposeSummaryStrip({
     super.key,
     required this.trackedCount,
     required this.unstableCount,
     required this.palette,
+    required this.strings,
   });
 
   @override
@@ -25,12 +27,12 @@ class ComposeSummaryStrip extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            ComposeStrings.trackedCount(trackedCount),
+            strings.trackedCount(trackedCount),
             style: AppTraceTokens.monoSm(p.onSurfaceVariant)
                 .copyWith(fontSize: 11),
           ),
           Text(
-            ComposeStrings.unstableCount(unstableCount),
+            strings.unstableCount(unstableCount),
             style: AppTraceTokens.monoSm(
               unstableCount > 0 ? p.error : p.success,
             ).copyWith(fontSize: 11, fontWeight: FontWeight.w600),

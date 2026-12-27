@@ -8,6 +8,7 @@ class ComposeClearConfirmSheet extends StatelessWidget {
   final AppTracePalette palette;
   final VoidCallback onConfirm;
   final VoidCallback onCancel;
+  final ComposeStrings strings;
 
   const ComposeClearConfirmSheet({
     super.key,
@@ -15,13 +16,14 @@ class ComposeClearConfirmSheet extends StatelessWidget {
     required this.palette,
     required this.onConfirm,
     required this.onCancel,
+    required this.strings,
   });
 
   @override
   Widget build(BuildContext context) {
     final p = palette;
     return CommonBottomSheet(
-      title: ComposeStrings.clearTitle,
+      title: strings.clearTitle,
       palette: p,
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -29,7 +31,7 @@ class ComposeClearConfirmSheet extends StatelessWidget {
         spacing: 16,
         children: [
           Text(
-            ComposeStrings.clearMessage(trackedCount),
+            strings.clearMessage(trackedCount),
             style: TextStyle(fontSize: 14, color: p.onSurfaceVariant),
           ),
           Row(
@@ -37,14 +39,14 @@ class ComposeClearConfirmSheet extends StatelessWidget {
             children: [
               Expanded(
                 child: CommonOutlinedButton(
-                  label: ComposeStrings.cancel,
+                  label: strings.cancel,
                   palette: p,
                   onClick: onCancel,
                 ),
               ),
               Expanded(
                 child: CommonButton(
-                  label: ComposeStrings.clear,
+                  label: strings.clear,
                   palette: p,
                   containerColor: p.error,
                   onClick: onConfirm,

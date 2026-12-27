@@ -1,19 +1,21 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 import 'package:apptrace_flutter/src/data/apptrace_data.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 
 import 'mock_rule_editor_screen.dart';
+import 'mock_strings.dart';
 
 /// Compact inline endpoint Mock editor matching `apptrace-android`'s
 /// `DetailMockTabContent` 1:1:
 /// - No mocks for endpoint: toggle starts OFF; enabling reveals prefilled inline editor + Save button
 /// - 1+ mocks exist for endpoint: shows top toggle + saved mocks list (all HTTP methods) + `+ New mock`
 /// - Strictly one active mock per endpoint path with conflict warning bottom sheet.
-class AppTraceInlineMockEditor extends StatefulWidget {
+class AppTraceInlineMockEditor extends ConsumerStatefulWidget {
   final NetworkLog log;
   final MockRule? existingRule;
   final List<MockRule> endpointRules;
@@ -28,23 +30,12 @@ class AppTraceInlineMockEditor extends StatefulWidget {
   });
 
   @override
-  State<AppTraceInlineMockEditor> createState() =>
+  ConsumerState<AppTraceInlineMockEditor> createState() =>
       _AppTraceInlineMockEditorState();
 }
 
-class _AppTraceInlineMockEditorState extends State<AppTraceInlineMockEditor> {
-  static const List<(int, String)> _statusPresets = [
-    (200, '200 OK'),
-    (201, '201 Created'),
-    (400, '400 Bad Request'),
-    (401, '401 Unauthorized'),
-    (403, '403 Forbidden'),
-    (404, '404 Not Found'),
-    (406, '406 Not Acceptable'),
-    (500, '500 Server Error'),
-    (503, '503 Unavailable'),
-  ];
-
+class _AppTraceInlineMockEditorState
+    extends ConsumerState<AppTraceInlineMockEditor> {
   late String _ruleId;
   late bool _enabled;
   late bool _showTree;
@@ -53,6 +44,9 @@ class _AppTraceInlineMockEditorState extends State<AppTraceInlineMockEditor> {
   late TextEditingController _delayController;
   late TextEditingController _bodyController;
   late List<(TextEditingController, TextEditingController)> _headerRows;
+
+  MockStrings get _strings =>
+      MockStrings.of(ref.read(appTraceSettingsProvider).language);
 
   List<MockRule> get _effectiveEndpointRules {
     if (widget.endpointRules.isNotEmpty) return widget.endpointRules;
@@ -134,8 +128,7 @@ class _AppTraceInlineMockEditorState extends State<AppTraceInlineMockEditor> {
   bool get _isDraftValid {
     final path = _pathController.text.trim();
     final rawDelay = _delayController.text.trim();
-    final delayOk =
-        rawDelay.isEmpty || ((int.tryParse(rawDelay) ?? -1) >= 0);
+    final delayOk = rawDelay.isEmpty || ((int.tryParse(rawDelay) ?? -1) >= 0);
     return path.isNotEmpty &&
         _statusCode >= 100 &&
         _statusCode <= 599 &&
@@ -193,9 +186,7 @@ class _AppTraceInlineMockEditorState extends State<AppTraceInlineMockEditor> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(
-            'Mock rule saved for ${rule.method} ${rule.pathPattern}',
-          ),
+          content: Text(_strings.savedFor(rule.method, rule.pathPattern)),
           duration: const Duration(seconds: 2),
           behavior: SnackBarBehavior.floating,
         ),
@@ -240,8 +231,7 @@ class _AppTraceInlineMockEditorState extends State<AppTraceInlineMockEditor> {
             method: log.method.toUpperCase(),
             pathPattern: log.path.split('?').first,
             statusCode: log.statusCode ?? 200,
-            responseBody:
-                log.formattedResponseBody ?? '{\n  "mocked": true\n}',
+            responseBody: log.formattedResponseBody ?? '{\n  "mocked": true\n}',
           )
         : null;
     final saved = await openMockRuleEditor(
@@ -270,11 +260,13 @@ class _AppTraceInlineMockEditorState extends State<AppTraceInlineMockEditor> {
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
+    final s = MockStrings.of(ref.watch(appTraceSettingsProvider).language);
     final rules = _effectiveEndpointRules;
     final hasExisting = rules.isNotEmpty;
     final anyEnabled = rules.any((r) => r.enabled);
-    final presetValues = _statusPresets.map((e) => e.$1).toList();
-    final safeStatus = presetValues.contains(_statusCode) ? _statusCode : 200;
+    final safeStatus = s.statusPresets.containsKey(_statusCode)
+        ? _statusCode
+        : 200;
     final parsedJson = _parseJsonOrNull(_bodyController.text);
 
     return Column(
@@ -290,14 +282,17 @@ class _AppTraceInlineMockEditorState extends State<AppTraceInlineMockEditor> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Mock This Endpoint',
+                      s.mockThisEndpoint,
                       style: AppTraceTokens.titleMd(p.onSurface),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       hasExisting
-                          ? '${rules.where((r) => r.enabled).length} active • ${rules.length} mock(s) for this endpoint'
-                          : 'Enable to configure a mocked response for this endpoint',
+                          ? s.endpointActiveSummary(
+                              rules.where((r) => r.enabled).length,
+                              rules.length,
+                            )
+                          : s.enableEndpointHint,
                       style: AppTraceTokens.bodySm(p.onSurfaceVariant),
                     ),
                   ],
@@ -335,14 +330,14 @@ class _AppTraceInlineMockEditorState extends State<AppTraceInlineMockEditor> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Mocks for this endpoint (${rules.length})',
+                s.mocksForEndpoint(rules.length),
                 style: AppTraceTokens.labelSm(p.onSurfaceVariant),
               ),
               TextButton.icon(
                 onPressed: () => _openEditorSheet(),
                 icon: Icon(Icons.add_rounded, size: 15, color: p.primary),
                 label: Text(
-                  'New mock',
+                  s.newMock,
                   style: AppTraceTokens.labelXs(p.primary),
                 ),
                 style: TextButton.styleFrom(
@@ -353,7 +348,7 @@ class _AppTraceInlineMockEditorState extends State<AppTraceInlineMockEditor> {
           ),
           const SizedBox(height: 6),
           for (final rule in rules) ...[
-            _buildRuleRow(p, rule),
+            _buildRuleRow(p, s, rule),
             const SizedBox(height: 6),
           ],
         ] else if (_enabled) ...[
@@ -363,7 +358,7 @@ class _AppTraceInlineMockEditorState extends State<AppTraceInlineMockEditor> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Matched Path', style: AppTraceTokens.labelSm(p.primary)),
+                Text(s.matchedPath, style: AppTraceTokens.labelSm(p.primary)),
                 const SizedBox(height: 6),
                 TextField(
                   controller: _pathController,
@@ -379,7 +374,7 @@ class _AppTraceInlineMockEditorState extends State<AppTraceInlineMockEditor> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'HTTP Status',
+                            s.httpStatus,
                             style: AppTraceTokens.labelSm(p.primary),
                           ),
                           const SizedBox(height: 6),
@@ -398,11 +393,11 @@ class _AppTraceInlineMockEditorState extends State<AppTraceInlineMockEditor> {
                                 isExpanded: true,
                                 dropdownColor: p.surface,
                                 style: AppTraceTokens.labelSm(p.onSurface),
-                                items: _statusPresets
+                                items: s.statusPresets.entries
                                     .map(
                                       (e) => DropdownMenuItem<int>(
-                                        value: e.$1,
-                                        child: Text(e.$2),
+                                        value: e.key,
+                                        child: Text(e.value),
                                       ),
                                     )
                                     .toList(),
@@ -424,7 +419,7 @@ class _AppTraceInlineMockEditorState extends State<AppTraceInlineMockEditor> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Delay (ms)',
+                            s.delayMsLabel,
                             style: AppTraceTokens.labelSm(p.primary),
                           ),
                           const SizedBox(height: 6),
@@ -452,7 +447,7 @@ class _AppTraceInlineMockEditorState extends State<AppTraceInlineMockEditor> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Mock Response Headers',
+                        s.inlineHeadersTitle,
                         style: AppTraceTokens.labelSm(p.primary),
                       ),
                     ),
@@ -460,7 +455,7 @@ class _AppTraceInlineMockEditorState extends State<AppTraceInlineMockEditor> {
                       onPressed: _addHeaderRow,
                       icon: Icon(Icons.add, size: 15, color: p.primary),
                       label: Text(
-                        'Add header',
+                        s.addHeader,
                         style: AppTraceTokens.labelXs(p.primary),
                       ),
                       style: TextButton.styleFrom(
@@ -472,8 +467,8 @@ class _AppTraceInlineMockEditorState extends State<AppTraceInlineMockEditor> {
                 if (_headerRows.isEmpty)
                   CommonEmptyState(
                     icon: Icons.http_rounded,
-                    title: 'No Mocked Headers',
-                    subtitle: 'Tap + Add header above to append headers.',
+                    title: s.noHeaders,
+                    subtitle: s.inlineNoHeadersSubtitle,
                     palette: p,
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   )
@@ -487,7 +482,7 @@ class _AppTraceInlineMockEditorState extends State<AppTraceInlineMockEditor> {
                           child: TextField(
                             controller: _headerRows[i].$1,
                             style: AppTraceTokens.monoSm(p.onSurface),
-                            decoration: _inputDecoration(p, 'Header'),
+                            decoration: _inputDecoration(p, s.headerKeyHint),
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -496,7 +491,7 @@ class _AppTraceInlineMockEditorState extends State<AppTraceInlineMockEditor> {
                           child: TextField(
                             controller: _headerRows[i].$2,
                             style: AppTraceTokens.monoSm(p.onSurface),
-                            decoration: _inputDecoration(p, 'Value'),
+                            decoration: _inputDecoration(p, s.headerValueHint),
                           ),
                         ),
                         IconButton(
@@ -521,7 +516,7 @@ class _AppTraceInlineMockEditorState extends State<AppTraceInlineMockEditor> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Mock JSON Body',
+                      s.mockJsonBody,
                       style: AppTraceTokens.labelSm(p.primary),
                     ),
                     if (parsedJson != null)
@@ -529,14 +524,14 @@ class _AppTraceInlineMockEditorState extends State<AppTraceInlineMockEditor> {
                         children: [
                           _modeChip(
                             p,
-                            label: 'Tree',
+                            label: s.treeLabel,
                             selected: _showTree,
                             left: true,
                             onTap: () => setState(() => _showTree = true),
                           ),
                           _modeChip(
                             p,
-                            label: 'Raw',
+                            label: s.rawLabel,
                             selected: !_showTree,
                             left: false,
                             onTap: () => setState(() => _showTree = false),
@@ -548,7 +543,7 @@ class _AppTraceInlineMockEditorState extends State<AppTraceInlineMockEditor> {
                 const SizedBox(height: 6),
                 if (_showTree && parsedJson != null)
                   AppTracePayloadBodyCard(
-                    title: 'Mock Body',
+                    title: s.mockBodyTitle,
                     rawBody: _bodyController.text,
                     palette: p,
                   )
@@ -566,7 +561,7 @@ class _AppTraceInlineMockEditorState extends State<AppTraceInlineMockEditor> {
           FilledButton.icon(
             onPressed: _isDraftValid ? _saveInline : null,
             icon: const Icon(Icons.check, size: 17),
-            label: const Text('Save Rule'),
+            label: Text(s.saveRule),
             style: FilledButton.styleFrom(
               backgroundColor: p.primary,
               foregroundColor: p.onPrimary,
@@ -583,7 +578,7 @@ class _AppTraceInlineMockEditorState extends State<AppTraceInlineMockEditor> {
     );
   }
 
-  Widget _buildRuleRow(AppTracePalette p, MockRule rule) {
+  Widget _buildRuleRow(AppTracePalette p, MockStrings s, MockRule rule) {
     final statusColor = !rule.enabled
         ? p.onSurfaceVariant
         : rule.statusCode >= 500
@@ -626,15 +621,18 @@ class _AppTraceInlineMockEditorState extends State<AppTraceInlineMockEditor> {
                   children: [
                     Text(
                       '${rule.method.toUpperCase()} ${rule.pathPattern}',
-                      style: AppTraceTokens.monoSm(
-                        p.onSurface,
-                      ).copyWith(fontWeight: FontWeight.w600),
+                      style: AppTraceTokens.monoSm(p.onSurface)
+                          .copyWith(fontWeight: FontWeight.w600),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Delay ${rule.delayMs} ms • ${AppTraceFormat.bytes(rule.responseBody.length)} • ${rule.enabled ? 'Active' : 'Paused'}',
+                      s.ruleDetail(
+                        rule.delayMs,
+                        AppTraceFormat.bytes(rule.responseBody.length),
+                        rule.enabled ? s.rowActive : s.rowPaused,
+                      ),
                       style: AppTraceTokens.bodySm(p.onSurfaceVariant),
                     ),
                   ],

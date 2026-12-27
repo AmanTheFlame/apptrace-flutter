@@ -13,6 +13,8 @@ import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 
 import 'package:apptrace_flutter/src/feature/detail/apptrace_feature_detail.dart';
 
+import 'package:apptrace_flutter/src/feature/inspector/inspector_strings.dart';
+
 import '../screens/inspector_hub_screen.dart';
 
 /// Wraps your app root to display a draggable floating [AppTraceCore] launcher bubble.
@@ -168,6 +170,7 @@ class _OverlayBodyState extends ConsumerState<_OverlayBody> {
     final settings = ref.watch(appTraceSettingsProvider);
     if (!settings.floatingBubbleEnabled || _hubOpen) return widget.child;
 
+    final strings = AppTraceStrings.of(settings.language);
     final alerts = ref.watch(appTraceAlertCountProvider);
     final isPaused = ref.watch(appTracePausedProvider);
     final logs =
@@ -253,6 +256,7 @@ class _OverlayBodyState extends ConsumerState<_OverlayBody> {
                     child: _MiniInspectorCard(
                       title: widget.title,
                       palette: palette,
+                      strings: strings,
                       isPaused: isPaused,
                       logs: logs,
                       events: events,
@@ -311,6 +315,7 @@ class _OverlayBodyState extends ConsumerState<_OverlayBody> {
                   onTap: () => setState(() => _expanded = true),
                   child: _BubblePill(
                     palette: palette,
+                    strings: strings,
                     alerts: alerts,
                     hasActiveMocks:
                         (ref.watch(mockRulesProvider).valueOrNull ??
@@ -344,18 +349,20 @@ class _OverlayBodyState extends ConsumerState<_OverlayBody> {
 
 class _BubblePill extends StatelessWidget {
   final AppTracePalette palette;
+  final AppTraceStrings strings;
   final int alerts;
   final bool hasActiveMocks;
 
   const _BubblePill({
     required this.palette,
+    required this.strings,
     required this.alerts,
     this.hasActiveMocks = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final label = alerts == 1 ? '1 alert' : '$alerts alerts';
+    final label = InspectorStrings.of(strings.language).alertCount(alerts);
     return Material(
       color: Colors.transparent,
       child: Container(
@@ -378,7 +385,9 @@ class _BubblePill extends StatelessWidget {
             Icon(Icons.bug_report, size: 17, color: palette.onPrimary),
             const SizedBox(width: 6),
             Text(
-              alerts > 0 ? label : 'Inspect',
+              alerts > 0
+                  ? label
+                  : InspectorStrings.of(strings.language).inspect,
               style: AppTraceTokens.labelSm(palette.onPrimary),
             ),
             if (hasActiveMocks) ...[
@@ -390,7 +399,7 @@ class _BubblePill extends StatelessWidget {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  'MOCK',
+                  strings.mockBadge,
                   style: AppTraceTokens.labelXs(palette.warning),
                 ),
               ),
@@ -405,6 +414,7 @@ class _BubblePill extends StatelessWidget {
 class _MiniInspectorCard extends StatefulWidget {
   final String title;
   final AppTracePalette palette;
+  final AppTraceStrings strings;
   final bool isPaused;
   final List<NetworkLog> logs;
   final List<TraceEvent> events;
@@ -421,6 +431,7 @@ class _MiniInspectorCard extends StatefulWidget {
   const _MiniInspectorCard({
     required this.title,
     required this.palette,
+    required this.strings,
     required this.isPaused,
     required this.logs,
     required this.events,
@@ -504,6 +515,8 @@ class _MiniInspectorCardState extends State<_MiniInspectorCard> {
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
+    final s = widget.strings;
+    final i = InspectorStrings.of(s.language);
     final items = <_MiniItem>[
       ...widget.logs.map(_MiniItem.log),
       ...widget.events.map(_MiniItem.event),
@@ -565,7 +578,7 @@ class _MiniInspectorCardState extends State<_MiniInspectorCard> {
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
-                            widget.isPaused ? 'Paused' : 'Live',
+                            widget.isPaused ? s.paused : s.live,
                             style: AppTraceTokens.labelXs(
                               widget.isPaused ? p.warning : p.success,
                             ),
@@ -619,7 +632,7 @@ class _MiniInspectorCardState extends State<_MiniInspectorCard> {
                       child: Padding(
                         padding: const EdgeInsets.all(24),
                         child: Text(
-                          'No traffic or events captured yet.',
+                          i.noTraffic,
                           style: AppTraceTokens.bodySm(p.onSurfaceVariant),
                         ),
                       ),
@@ -649,13 +662,14 @@ class _MiniInspectorCardState extends State<_MiniInspectorCard> {
                             final tone = _logTone(log);
                             final badge =
                                 log.statusCode?.toString() ??
-                                (log.error != null ? 'ERR' : '...');
+                                (log.error != null ? i.statusError : '...');
                             final reqBody = log.formattedRequestBody;
                             final resBody =
                                 log.formattedResponseBody ?? log.error;
 
                             return _MiniRow(
                               palette: p,
+                              strings: i,
                               itemNumber: index + 1,
                               tone: tone,
                               badge: badge,
@@ -682,7 +696,7 @@ class _MiniInspectorCardState extends State<_MiniInspectorCard> {
                                         Expanded(
                                           child: _miniSegmentTab(
                                             p,
-                                            label: 'Request',
+                                            label: i.request,
                                             active: !_showResponse,
                                             onTap: () => setState(
                                               () => _showResponse = false,
@@ -692,7 +706,7 @@ class _MiniInspectorCardState extends State<_MiniInspectorCard> {
                                         Expanded(
                                           child: _miniSegmentTab(
                                             p,
-                                            label: 'Response',
+                                            label: i.response,
                                             active: _showResponse,
                                             onTap: () => setState(
                                               () => _showResponse = true,
@@ -714,7 +728,12 @@ class _MiniInspectorCardState extends State<_MiniInspectorCard> {
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      'Headers: ${log.requestHeaders.length} · Size: ${AppTraceFormat.bytes(log.requestSize)}',
+                                      i.headersAndSize(
+                                        headers: log.requestHeaders.length,
+                                        size: AppTraceFormat.bytes(
+                                          log.requestSize,
+                                        ),
+                                      ),
                                       style: AppTraceTokens.labelXs(
                                         p.onSurfaceVariant,
                                       ),
@@ -724,13 +743,18 @@ class _MiniInspectorCardState extends State<_MiniInspectorCard> {
                                       p,
                                       (reqBody != null && reqBody.isNotEmpty)
                                           ? reqBody
-                                          : '[No request body]',
+                                          : i.noRequestBody,
                                     ),
                                   ] else ...[
                                     Text(
-                                      'Status: ${log.statusCode ?? (log.error != null ? 'ERR' : 'PENDING')}'
-                                      ' · Size: ${AppTraceFormat.bytes(log.responseSize)}'
-                                      '${log.isMocked ? ' · MOCKED' : ''}',
+                                      i.statusLine(
+                                        status:
+                                            '${log.statusCode ?? (log.error != null ? i.statusError : i.statusPending)}',
+                                        size: AppTraceFormat.bytes(
+                                          log.responseSize,
+                                        ),
+                                        mocked: log.isMocked,
+                                      ),
                                       style: AppTraceTokens.labelXs(
                                         p.onSurfaceVariant,
                                       ),
@@ -740,7 +764,7 @@ class _MiniInspectorCardState extends State<_MiniInspectorCard> {
                                       p,
                                       (resBody != null && resBody.isNotEmpty)
                                           ? resBody
-                                          : '[No response body]',
+                                          : i.noResponseBody,
                                     ),
                                   ],
                                 ],
@@ -776,6 +800,7 @@ class _MiniInspectorCardState extends State<_MiniInspectorCard> {
 
                           return _MiniRow(
                             palette: p,
+                            strings: i,
                             itemNumber: index + 1,
                             tone: tone,
                             badge: ev.badgeLabel,
@@ -797,7 +822,7 @@ class _MiniInspectorCardState extends State<_MiniInspectorCard> {
                                 if (ev.blockedMs != null) ...[
                                   const SizedBox(height: 2),
                                   Text(
-                                    'Blocked: ${ev.blockedMs} ms',
+                                    i.blockedMs(ev.blockedMs!),
                                     style: AppTraceTokens.labelXs(p.warning),
                                   ),
                                 ],
@@ -959,6 +984,7 @@ class _MiniItem {
 
 class _MiniRow extends StatelessWidget {
   final AppTracePalette palette;
+  final InspectorStrings strings;
   final int itemNumber;
   final AppTraceTone tone;
   final String badge;
@@ -973,6 +999,7 @@ class _MiniRow extends StatelessWidget {
 
   const _MiniRow({
     required this.palette,
+    required this.strings,
     required this.itemNumber,
     required this.tone,
     required this.badge,
@@ -1098,7 +1125,7 @@ class _MiniRow extends StatelessWidget {
                               ),
                               const SizedBox(width: 4),
                               Text(
-                                copied ? 'Copied!' : 'Copy',
+                                copied ? strings.copied : strings.copy,
                                 style: AppTraceTokens.labelXs(
                                   copied ? p.success : p.primary,
                                 ),
@@ -1129,7 +1156,7 @@ class _MiniRow extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              'Full Details',
+                              strings.fullDetails,
                               style: AppTraceTokens.labelXs(p.onPrimary),
                             ),
                             const SizedBox(width: 4),

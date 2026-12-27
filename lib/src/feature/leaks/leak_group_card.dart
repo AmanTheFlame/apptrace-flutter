@@ -10,6 +10,7 @@ class LeakGroupCard extends StatelessWidget {
   final List<LeakReport> reports;
   final bool expanded;
   final AppTracePalette palette;
+  final LeaksStrings strings;
   final VoidCallback onToggle;
   final void Function(LeakReport report) onCopy;
 
@@ -18,6 +19,7 @@ class LeakGroupCard extends StatelessWidget {
     required this.reports,
     required this.expanded,
     required this.palette,
+    required this.strings,
     required this.onToggle,
     required this.onCopy,
   });
@@ -32,6 +34,7 @@ class LeakGroupCard extends StatelessWidget {
         LeakReportRow(
           report: report,
           palette: palette,
+          strings: strings,
           onCopy: () => onCopy(report),
         ),
       );
@@ -48,7 +51,7 @@ class LeakGroupCard extends StatelessWidget {
     return CommonExpandableGroupCard(
       palette: palette,
       title: latest.simpleName,
-      badgeText: LeaksStrings.leakBadge,
+      badgeText: strings.leakBadge,
       subtitle: '${latest.reason} • ${latest.heapUsedMb} MB',
       countLabel: '×${reports.length}',
       expanded: expanded,

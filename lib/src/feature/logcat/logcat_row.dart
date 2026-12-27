@@ -11,6 +11,7 @@ class LogcatRow extends StatelessWidget {
   final LogcatEntry entry;
   final bool expanded;
   final AppTracePalette palette;
+  final LogcatStrings strings;
   final VoidCallback onToggleExpand;
   final VoidCallback onCopy;
 
@@ -19,6 +20,7 @@ class LogcatRow extends StatelessWidget {
     required this.entry,
     required this.expanded,
     required this.palette,
+    required this.strings,
     required this.onToggleExpand,
     required this.onCopy,
   });
@@ -152,7 +154,7 @@ class LogcatRow extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              LogcatStrings.copy,
+                              strings.copy,
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,

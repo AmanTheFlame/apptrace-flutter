@@ -1,11 +1,13 @@
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
+import 'package:apptrace_flutter/src/data/di/apptrace_providers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'mock_rule_draft.dart';
 import 'mock_strings.dart';
 
 /// One editable response header row with key, value and remove action.
-class MockRuleHeaderRow extends StatefulWidget {
+class MockRuleHeaderRow extends ConsumerStatefulWidget {
   final AppTracePalette palette;
   final MockHeaderDraft header;
   final ValueChanged<String> onKeyChanged;
@@ -22,10 +24,10 @@ class MockRuleHeaderRow extends StatefulWidget {
   });
 
   @override
-  State<MockRuleHeaderRow> createState() => _MockRuleHeaderRowState();
+  ConsumerState<MockRuleHeaderRow> createState() => _MockRuleHeaderRowState();
 }
 
-class _MockRuleHeaderRowState extends State<MockRuleHeaderRow> {
+class _MockRuleHeaderRowState extends ConsumerState<MockRuleHeaderRow> {
   late final TextEditingController _keyController;
   late final TextEditingController _valueController;
 
@@ -46,12 +48,13 @@ class _MockRuleHeaderRowState extends State<MockRuleHeaderRow> {
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
+    final s = MockStrings.of(ref.watch(appTraceSettingsProvider).language);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(
           child: CommonTextField(
-            label: MockStrings.headerNamePlaceholder,
+            label: s.headerNamePlaceholder,
             palette: p,
             controller: _keyController,
             onChanged: widget.onKeyChanged,
@@ -60,7 +63,7 @@ class _MockRuleHeaderRowState extends State<MockRuleHeaderRow> {
         const SizedBox(width: 8),
         Expanded(
           child: CommonTextField(
-            label: MockStrings.headerValuePlaceholder,
+            label: s.headerValuePlaceholder,
             palette: p,
             controller: _valueController,
             onChanged: widget.onValueChanged,

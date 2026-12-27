@@ -94,7 +94,8 @@ class _AppTraceActionDetailScreenState
         event.type == TraceEventType.anr;
   }
 
-  int get _tabCount => _log != null ? _NetworkTab.values.length : (_showEventStack ? 2 : 1);
+  int get _tabCount =>
+      _log != null ? _NetworkTab.values.length : (_showEventStack ? 2 : 1);
 
   @override
   void initState() {
@@ -198,19 +199,21 @@ class _AppTraceActionDetailScreenState
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
+    final s = DetailStrings.of(ref.watch(appTraceSettingsProvider).language);
     final log = _log;
     final event = _event;
-    final headerTitle = log != null ? '${log.method} ${log.path}' : event!.title;
+    final headerTitle = log != null
+        ? '${log.method} ${log.path}'
+        : event!.title;
     final headerSubtitle = log != null
         ? '${log.host.isNotEmpty ? '${log.host} · ' : ''}${AppTraceFormat.time(log.requestTime)}'
         : '${event!.subtitle.isNotEmpty ? '${event.subtitle} · ' : ''}${AppTraceFormat.time(event.timestamp)}';
 
     final tabItems = log != null
-        ? _networkTabItems(log)
+        ? _networkTabItems(log, s)
         : [
-            const CommonTabItem(label: DetailStrings.tabSummary),
-            if (_showEventStack)
-              const CommonTabItem(label: DetailStrings.tabStack),
+            CommonTabItem(label: s.tabSummary),
+            if (_showEventStack) CommonTabItem(label: s.tabStack),
           ];
 
     final networkState = log != null ? ref.watch(networkDetailProvider) : null;
@@ -231,21 +234,21 @@ class _AppTraceActionDetailScreenState
           if (log != null) ...[
             AppTraceHeaderIconButton(
               icon: Icons.search,
-              tooltip: DetailStrings.searchHint,
+              tooltip: s.searchHint,
               palette: p,
               active: showSearch,
               onPressed: _toggleSearch,
             ),
             AppTraceHeaderIconButton(
               icon: Icons.terminal,
-              tooltip: DetailStrings.copyCurl,
+              tooltip: s.copyCurl,
               palette: p,
               onPressed: () => _copyCurl(log),
             ),
           ],
           AppTraceHeaderIconButton(
             icon: Icons.ios_share,
-            tooltip: DetailStrings.shareDetail,
+            tooltip: s.shareDetail,
             palette: p,
             onPressed: _openShareSheet,
           ),
@@ -285,20 +288,21 @@ class _AppTraceActionDetailScreenState
     );
   }
 
-  List<CommonTabItem> _networkTabItems(NetworkLog log) {
+  List<CommonTabItem> _networkTabItems(NetworkLog log, DetailStrings s) {
     final mockCount = mocksForEndpoint(log, _currentRules()).length;
     return [
-      const CommonTabItem(label: DetailStrings.tabOverview),
-      const CommonTabItem(label: DetailStrings.tabRequest),
-      const CommonTabItem(label: DetailStrings.tabResponse),
-      CommonTabItem(label: DetailStrings.tabMock, count: mockCount),
-      const CommonTabItem(label: DetailStrings.tabReplay),
+      CommonTabItem(label: s.tabOverview),
+      CommonTabItem(label: s.tabRequest),
+      CommonTabItem(label: s.tabResponse),
+      CommonTabItem(label: s.tabMock, count: mockCount),
+      CommonTabItem(label: s.tabReplay),
     ];
   }
 
   Widget _buildNetworkBody(NetworkLog log, String query, MockRule? draft) {
     final p = widget.palette;
-    final tab = _NetworkTab.values[_selectedIndex.clamp(0, _NetworkTab.values.length - 1)];
+    final tab = _NetworkTab
+        .values[_selectedIndex.clamp(0, _NetworkTab.values.length - 1)];
     switch (tab) {
       case _NetworkTab.overview:
         return NetworkOverviewTab(log: log, palette: p);

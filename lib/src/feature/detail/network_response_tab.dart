@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
+import 'package:apptrace_flutter/src/data/apptrace_data.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 import 'package:apptrace_flutter/src/feature/detail/detail_strings.dart';
 
 /// Response tab: response headers, response body, and a mock-from-response action.
-class NetworkResponseTab extends StatelessWidget {
+class NetworkResponseTab extends ConsumerWidget {
   final NetworkLog log;
   final String searchQuery;
   final AppTracePalette palette;
@@ -20,7 +22,8 @@ class NetworkResponseTab extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = DetailStrings.of(ref.watch(appTraceSettingsProvider).language);
     final body = log.formattedResponseBody;
     return ListView(
       padding: const EdgeInsets.all(12),
@@ -28,13 +31,13 @@ class NetworkResponseTab extends StatelessWidget {
         if (log.responseHeaders.isEmpty)
           CommonEmptyState(
             icon: Icons.http,
-            title: DetailStrings.responseHeaders,
-            subtitle: DetailStrings.noResponseHeaders,
+            title: s.responseHeaders,
+            subtitle: s.noResponseHeaders,
             palette: palette,
           )
         else
           AppTraceCollapsibleHeadersCard(
-            title: DetailStrings.responseHeaders,
+            title: s.responseHeaders,
             headers: log.responseHeaders,
             searchQuery: searchQuery,
             palette: palette,
@@ -43,20 +46,20 @@ class NetworkResponseTab extends StatelessWidget {
         if (body == null || body.isEmpty)
           CommonEmptyState(
             icon: Icons.data_object,
-            title: DetailStrings.responseBody,
-            subtitle: DetailStrings.noResponseBody,
+            title: s.responseBody,
+            subtitle: s.noResponseBody,
             palette: palette,
           )
         else
           AppTracePayloadBodyCard(
-            title: DetailStrings.responseBody,
+            title: s.responseBody,
             rawBody: body,
             searchQuery: searchQuery,
             palette: palette,
           ),
         const SizedBox(height: 12),
         CommonButton(
-          label: DetailStrings.createMockForEndpoint,
+          label: s.createMockForEndpoint,
           palette: palette,
           onClick: onCreateMock,
         ),

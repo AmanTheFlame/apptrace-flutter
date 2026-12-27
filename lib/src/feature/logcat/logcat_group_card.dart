@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/ui/apptrace_core_ui.dart';
 import 'logcat_entry.dart';
 import 'logcat_row.dart';
+import 'logcat_strings.dart';
 
 /// Expandable card for a tag group when Logcat grouping is enabled. Port of
 /// Android `LogcatGroupCard`.
@@ -12,6 +13,7 @@ class LogcatGroupCard extends StatelessWidget {
   final bool expanded;
   final int? expandedEntryId;
   final AppTracePalette palette;
+  final LogcatStrings strings;
   final VoidCallback onToggleGroup;
   final ValueChanged<int> onToggleEntry;
   final ValueChanged<LogcatEntry> onCopy;
@@ -23,6 +25,7 @@ class LogcatGroupCard extends StatelessWidget {
     required this.expanded,
     required this.expandedEntryId,
     required this.palette,
+    required this.strings,
     required this.onToggleGroup,
     required this.onToggleEntry,
     required this.onCopy,
@@ -53,6 +56,7 @@ class LogcatGroupCard extends StatelessWidget {
               entry: entries[i],
               expanded: entries[i].id == expandedEntryId,
               palette: p,
+              strings: strings,
               onToggleExpand: () => onToggleEntry(entries[i].id),
               onCopy: () => onCopy(entries[i]),
             ),

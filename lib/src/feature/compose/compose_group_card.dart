@@ -13,6 +13,7 @@ class ComposeGroupCard extends StatelessWidget {
   final VoidCallback onToggle;
   final ValueChanged<RecompositionEntry> onEntryTap;
   final ValueChanged<RecompositionEntry> onEntryCopy;
+  final ComposeStrings strings;
 
   const ComposeGroupCard({
     super.key,
@@ -23,6 +24,7 @@ class ComposeGroupCard extends StatelessWidget {
     required this.onToggle,
     required this.onEntryTap,
     required this.onEntryCopy,
+    required this.strings,
   });
 
   @override
@@ -37,7 +39,7 @@ class ComposeGroupCard extends StatelessWidget {
       title: groupTitle,
       expanded: expanded,
       onToggle: onToggle,
-      subtitle: ComposeStrings.totalRecompositions(totalRecomps),
+      subtitle: strings.totalRecompositions(totalRecomps),
       countLabel: '${totalRecomps}x',
       badgeText: '${entries.length}',
       accentColor: hasUnstable ? p.error : p.primary,

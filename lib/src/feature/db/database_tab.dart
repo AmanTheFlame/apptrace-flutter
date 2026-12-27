@@ -8,6 +8,7 @@ import 'package:apptrace_flutter/src/data/apptrace_data.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 
 import 'database_notifier.dart';
+import 'db_strings.dart';
 import 'db_table_detail_screen.dart';
 import 'db_table_logic.dart';
 import 'db_table_row.dart';
@@ -65,6 +66,7 @@ class _AppTraceDatabaseTabState extends ConsumerState<AppTraceDatabaseTab> {
             return AppTraceDbTableDetailScreen(
               table: live,
               palette: widget.palette,
+              language: widget.strings.language,
               revealed: current.revealedTables.contains(live.name),
               onToggleReveal: () => ref
                   .read(databaseProvider.notifier)
@@ -105,13 +107,14 @@ class _AppTraceDatabaseTabState extends ConsumerState<AppTraceDatabaseTab> {
       final label = next.lastCopiedLabel;
       if (label == null || label == previous?.lastCopiedLabel) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$label copied')),
+        SnackBar(content: Text(DbStrings.of(widget.strings.language).copied(label))),
       );
       ref.read(databaseProvider.notifier).clearCopiedEvent();
     });
 
     final visible = state.preferenceTab ? prefs : locals;
     final rowCount = visible.fold<int>(0, (sum, t) => sum + t.rowCount);
+    final s = DbStrings.of(widget.strings.language);
 
     return Padding(
       padding: widget.padding ?? EdgeInsets.zero,
@@ -123,22 +126,22 @@ class _AppTraceDatabaseTabState extends ConsumerState<AppTraceDatabaseTab> {
             selectedIndex: state.preferenceTab ? 1 : 0,
             onTabSelected: (index) => _selectTab(index == 1),
             tabs: [
-              CommonTabItem(label: 'Local DB', count: locals.length),
-              CommonTabItem(label: 'Preference', count: prefs.length),
+              CommonTabItem(label: s.localDbTab, count: locals.length),
+              CommonTabItem(label: s.preferenceTab, count: prefs.length),
             ],
           ),
           CommonSummaryBar(
             palette: p,
             title: state.preferenceTab
-                ? 'SharedPreferences / DataStore'
-                : 'Local Database',
-            subtitle: '${visible.length} tables • $rowCount rows',
+                ? s.preferenceStoreTitle
+                : s.localDatabaseTitle,
+            subtitle: s.tablesAndRows(visible.length, rowCount),
             trailing: [
               CommonBadge(
                 contentColor: p.primary,
                 containerColor: p.surfaceContainerHigh,
                 borderColor: p.outlineVariant,
-                text: state.preferenceTab ? 'Prefs' : 'SQLite',
+                text: state.preferenceTab ? s.prefsBadge : s.sqliteBadge,
               ),
             ],
           ),
@@ -147,7 +150,7 @@ class _AppTraceDatabaseTabState extends ConsumerState<AppTraceDatabaseTab> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               child: CommonOutlinedButton(
-                label: 'Refresh',
+                label: s.refresh,
                 palette: p,
                 onClick: () => ref.invalidate(localDbTablesProvider),
               ),
@@ -158,16 +161,14 @@ class _AppTraceDatabaseTabState extends ConsumerState<AppTraceDatabaseTab> {
                 ? (state.preferenceTab
                     ? CommonEmptyState(
                         icon: Icons.key_outlined,
-                        title: 'No preferences found',
-                        subtitle:
-                            'No readable SharedPreferences, DataStore, or secure preference entries found yet.',
+                        title: s.noPreferencesTitle,
+                        subtitle: s.noPreferencesSubtitle,
                         palette: p,
                       )
                     : CommonEmptyState(
                         icon: Icons.storage_outlined,
-                        title: 'No local DB tables registered yet.',
-                        subtitle:
-                            'No readable SQLite or Room tables found yet. Tap Refresh or call AppTrace.registerDbTable(…).',
+                        title: s.noLocalTablesTitle,
+                        subtitle: s.noLocalTablesSubtitle,
                         palette: p,
                       ))
                 : ListView.separated(

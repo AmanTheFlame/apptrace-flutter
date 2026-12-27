@@ -1,4 +1,5 @@
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
+import 'package:apptrace_flutter/src/feature/feed/feed_strings.dart';
 import 'package:apptrace_flutter/src/feature/feed/mvi/feed_notifier.dart';
 import 'package:apptrace_flutter/src/feature/inspector/mvi/inspector_state.dart';
 
@@ -32,6 +33,7 @@ List<FeedGroup> groupFeedItems(
   bool groupEvents = true,
   bool groupCrashes = true,
   bool groupAnrs = true,
+  FeedStrings strings = FeedStrings.english,
 }) {
   if (items.isEmpty) return const [];
   final grouped = <String, (bool, List<UnifiedFeedItem>)>{};
@@ -51,7 +53,7 @@ List<FeedGroup> groupFeedItems(
   }
   return [
     for (final entry in grouped.entries)
-      _buildGroup(entry.key, entry.value.$1, entry.value.$2),
+      _buildGroup(entry.key, entry.value.$1, entry.value.$2, strings),
   ];
 }
 
@@ -59,12 +61,13 @@ FeedGroup _buildGroup(
   String key,
   bool shouldGroup,
   List<UnifiedFeedItem> list,
+  FeedStrings strings,
 ) {
   final latest = list.first;
   final isGrouped = shouldGroup && list.length > 1;
   switch (latest) {
     case NetworkFeedItem(:final log):
-      final statusText = log.statusCode?.toString() ?? 'ERR';
+      final statusText = log.statusCode?.toString() ?? strings.statusError;
       final durText = log.durationMs != null ? ' • ${log.durationMs} ms' : '';
       final hasError = list.any(
         (entry) =>
@@ -75,16 +78,16 @@ FeedGroup _buildGroup(
         key: key,
         badge: log.method.toUpperCase(),
         title: normalizedEndpointPath(log.url),
-        subtitle: 'Latest: $statusText$durText',
+        subtitle: strings.latestSummary('$statusText$durText'),
         items: list,
         isError: hasError,
         isGrouped: isGrouped,
       );
     case EventFeedItem(:final event):
       final badge = switch (event.type) {
-        TraceEventType.crash => 'CRASH',
-        TraceEventType.anr => 'ANR',
-        TraceEventType.event => 'EVENT',
+        TraceEventType.crash => strings.badgeCrash,
+        TraceEventType.anr => strings.badgeAnr,
+        TraceEventType.event => strings.badgeEvent,
       };
       final subtitle = event.subtitle.isNotEmpty
           ? event.subtitle
@@ -152,10 +155,13 @@ String normalizedEndpointPath(String url) {
   return noQuery.isEmpty ? url : noQuery;
 }
 
-/// Event source label: trimmed `meta`, or `Other` when blank.
+/// Data key for events without a source; display text is localized in [FeedStrings].
+const feedOtherSourceKey = 'Other';
+
+/// Event source label: trimmed `meta`, or [feedOtherSourceKey] when blank.
 String eventSourceLabel(TraceEvent event) {
   final trimmed = event.meta.trim();
-  return trimmed.isEmpty ? 'Other' : trimmed;
+  return trimmed.isEmpty ? feedOtherSourceKey : trimmed;
 }
 
 /// Counts EVENT-type events by source, preserving insertion order.

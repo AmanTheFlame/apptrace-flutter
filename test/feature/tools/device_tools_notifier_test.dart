@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:apptrace_flutter/src/feature/devtools/devtools_strings.dart';
 import 'package:apptrace_flutter/src/feature/devtools/tools/device_tools_notifier.dart';
-import 'package:apptrace_flutter/src/feature/devtools/tools/tools_strings.dart';
 
 void main() {
   group('DeviceToolsNotifier deeplink', () {
@@ -18,12 +18,12 @@ void main() {
 
       final error = await container
           .read(deviceToolsProvider.notifier)
-          .launchDeeplink('myapp://product/42');
+          .launchDeeplink('myapp://product/42', strings: DevtoolsStrings.english);
 
       expect(error, 'No activity found for URI: myapp://product/42');
       expect(
         container.read(deviceToolsProvider).deeplinkError,
-        ToolsStrings.deeplinkNoActivity('myapp://product/42'),
+        DevtoolsStrings.english.deeplinkNoActivity('myapp://product/42'),
       );
     });
 
@@ -40,10 +40,10 @@ void main() {
       addTearDown(container.dispose);
       final notifier = container.read(deviceToolsProvider.notifier);
 
-      await notifier.launchDeeplink('myapp://product/42');
+      await notifier.launchDeeplink('myapp://product/42', strings: DevtoolsStrings.english);
       expect(container.read(deviceToolsProvider).deeplinkError, isNotNull);
 
-      final error = await notifier.launchDeeplink('myapp://product/42');
+      final error = await notifier.launchDeeplink('myapp://product/42', strings: DevtoolsStrings.english);
 
       expect(error, isNull);
       expect(container.read(deviceToolsProvider).deeplinkError, isNull);

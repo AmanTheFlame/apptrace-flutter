@@ -10,12 +10,14 @@ class ComposeDetailSheet extends StatelessWidget {
   final RecompositionEntry entry;
   final AppTracePalette palette;
   final VoidCallback onCopy;
+  final ComposeStrings strings;
 
   const ComposeDetailSheet({
     super.key,
     required this.entry,
     required this.palette,
     required this.onCopy,
+    required this.strings,
   });
 
   static String formatTime(int millis) {
@@ -28,9 +30,10 @@ class ComposeDetailSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = palette;
+    final s = strings;
     return CommonBottomSheet(
       title: entry.name,
-      subtitle: '${ComposeStrings.tabLabel} • ${entry.stability.label}',
+      subtitle: '${s.tabLabel} • ${entry.stability.label}',
       palette: p,
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -42,35 +45,33 @@ class ComposeDetailSheet extends StatelessWidget {
             spacing: 8,
             children: [
               ComposeDetailField(
-                label: ComposeStrings.tagLabel,
-                value: entry.tag.trim().isEmpty
-                    ? ComposeStrings.defaultTag
-                    : entry.tag,
+                label: s.tagLabel,
+                value: entry.tag.trim().isEmpty ? s.defaultTag : entry.tag,
                 palette: p,
               ),
               ComposeDetailField(
-                label: ComposeStrings.recompositionsLabel,
+                label: s.recompositionsLabel,
                 value: '${entry.count}×',
                 palette: p,
               ),
               ComposeDetailField(
-                label: ComposeStrings.rateLabel,
+                label: s.rateLabel,
                 value: composeRateLabel(entry.ratePerSecond),
                 palette: p,
               ),
               if (entry.avgIntervalMs > 0)
                 ComposeDetailField(
-                  label: ComposeStrings.averageIntervalLabel,
+                  label: s.averageIntervalLabel,
                   value: '${entry.avgIntervalMs} ms',
                   palette: p,
                 ),
               ComposeDetailField(
-                label: ComposeStrings.firstSeenLabel,
+                label: s.firstSeenLabel,
                 value: formatTime(entry.firstTimestampMillis),
                 palette: p,
               ),
               ComposeDetailField(
-                label: ComposeStrings.lastSeenLabel,
+                label: s.lastSeenLabel,
                 value: formatTime(entry.lastTimestampMillis),
                 palette: p,
               ),
@@ -79,7 +80,7 @@ class ComposeDetailSheet extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: CommonButton(
-              label: ComposeStrings.copyDetails,
+              label: s.copyDetails,
               palette: p,
               onClick: onCopy,
             ),

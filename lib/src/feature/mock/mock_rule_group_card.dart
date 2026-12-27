@@ -1,11 +1,13 @@
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
+import 'package:apptrace_flutter/src/data/di/apptrace_providers.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'mock_strings.dart';
 
 /// Collapsible card that groups all mock rules sharing one endpoint path.
-class MockRuleGroupCard extends StatelessWidget {
+class MockRuleGroupCard extends ConsumerWidget {
   final AppTracePalette palette;
   final String endpointPath;
   final List<MockRule> rules;
@@ -24,15 +26,13 @@ class MockRuleGroupCard extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = MockStrings.of(ref.watch(appTraceSettingsProvider).language);
     final activeCount = rules.where((rule) => rule.enabled).length;
     final hasActive = activeCount > 0;
     final countLabel = hasActive
-        ? MockStrings.format(MockStrings.endpointActiveCount, [
-            activeCount,
-            rules.length,
-          ])
-        : MockStrings.format(MockStrings.ruleCount, [rules.length]);
+        ? s.endpointActiveCount(activeCount, rules.length)
+        : s.ruleCount(rules.length);
 
     return CommonExpandableGroupCard(
       palette: palette,

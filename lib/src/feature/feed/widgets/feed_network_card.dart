@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:apptrace_flutter/src/core/common/apptrace_core_common.dart';
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
+import 'package:apptrace_flutter/src/feature/feed/feed_strings.dart';
 import 'package:apptrace_flutter/src/feature/feed/util/feed_tones.dart';
 
 /// HTTP feed row in compact or regular density (Android `NetworkFeedCard`).
@@ -28,7 +29,7 @@ class FeedNetworkCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = palette;
     final tone = p.toneFg(networkTone(log));
-    final badge = networkBadge(log);
+    final badge = networkBadge(log, FeedStrings.of(strings.language));
     final time = AppTraceFormat.time(log.requestTime);
     final size = AppTraceFormat.bytes(log.totalSizeBytes);
     final duration = AppTraceFormat.duration(log.durationMs);

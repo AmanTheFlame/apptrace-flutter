@@ -1,18 +1,21 @@
 import 'package:flutter/material.dart';
 
-import '../../core/ui/apptrace_core_ui.dart';
+import '../../core/ui/apptrace_core_ui.dart' hide AppTraceFormat;
+import '../../domain/format/app_trace_format.dart';
 import 'leak_report.dart';
 import 'leaks_strings.dart';
 
 class LeakReportRow extends StatelessWidget {
   final LeakReport report;
   final AppTracePalette palette;
+  final LeaksStrings strings;
   final VoidCallback onCopy;
 
   const LeakReportRow({
     super.key,
     required this.report,
     required this.palette,
+    required this.strings,
     required this.onCopy,
   });
 
@@ -51,7 +54,7 @@ class LeakReportRow extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    LeaksStrings.retained,
+                    strings.retained,
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -78,7 +81,7 @@ class LeakReportRow extends StatelessWidget {
                         right: AppTraceTokens.gutterSm,
                       ),
                       child: Text(
-                        report.detailLine,
+                        '${report.reason} · ${AppTraceFormat.time(report.detectedAtMillis)} · ${strings.heapDetail(report.heapUsedMb)}',
                         style: TextStyle(
                           fontSize: 12,
                           color: p.onSurfaceVariant,
@@ -106,7 +109,7 @@ class LeakReportRow extends StatelessWidget {
                         ),
                         const SizedBox(width: AppTraceTokens.gutterXs),
                         Text(
-                          LeaksStrings.copy,
+                          strings.copy,
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,

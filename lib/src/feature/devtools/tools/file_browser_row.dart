@@ -3,11 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:apptrace_flutter/src/core/ui/theme/apptrace_theme.dart';
 
 import 'app_file_browser.dart';
-import 'tools_strings.dart';
+import '../devtools_strings.dart';
 
 class FileBrowserRow extends StatelessWidget {
   final AppFileEntry entry;
   final AppTracePalette palette;
+  final DevtoolsStrings strings;
   final VoidCallback onOpen;
   final VoidCallback onDelete;
 
@@ -15,6 +16,7 @@ class FileBrowserRow extends StatelessWidget {
     super.key,
     required this.entry,
     required this.palette,
+    required this.strings,
     required this.onOpen,
     required this.onDelete,
   });
@@ -22,7 +24,7 @@ class FileBrowserRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final detail = entry.isDirectory
-        ? 'Directory'
+        ? strings.directory
         : AppFileBrowser.formatSize(entry.sizeBytes);
     return InkWell(
       onTap: onOpen,
@@ -49,7 +51,7 @@ class FileBrowserRow extends StatelessWidget {
             ),
             TextButton(
               onPressed: onDelete,
-              child: Text(ToolsStrings.delete, style: TextStyle(color: palette.error)),
+              child: Text(strings.core.actionDelete, style: TextStyle(color: palette.error)),
             ),
           ],
         ),

@@ -41,6 +41,9 @@ class _ComposeTabState extends ConsumerState<ComposeTab> {
   final ScrollController _listController = ScrollController();
   final Map<String, bool> _expandedGroups = {};
 
+  ComposeStrings get _strings =>
+      ComposeStrings.of(ref.read(appTraceSettingsProvider).language);
+
   @override
   void initState() {
     super.initState();
@@ -82,6 +85,7 @@ class _ComposeTabState extends ConsumerState<ComposeTab> {
       builder: (sheetContext) => ComposeClearConfirmSheet(
         trackedCount: count,
         palette: widget.palette,
+        strings: _strings,
         onCancel: () => Navigator.of(sheetContext).pop(),
         onConfirm: () {
           Navigator.of(sheetContext).pop();
@@ -96,7 +100,7 @@ class _ComposeTabState extends ConsumerState<ComposeTab> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(content: Text(ComposeStrings.copied(entry.name))),
+        SnackBar(content: Text(_strings.copied(entry.name))),
       );
   }
 
@@ -108,6 +112,7 @@ class _ComposeTabState extends ConsumerState<ComposeTab> {
       builder: (sheetContext) => ComposeDetailSheet(
         entry: entry,
         palette: widget.palette,
+        strings: _strings,
         onCopy: () {
           Navigator.of(sheetContext).pop();
           _copyEntry(entry);
@@ -127,7 +132,7 @@ class _ComposeTabState extends ConsumerState<ComposeTab> {
     }
     final groups = <String, List<RecompositionEntry>>{};
     for (final e in filtered) {
-      final key = e.tag.trim().isEmpty ? ComposeStrings.defaultTag : e.tag;
+      final key = e.tag.trim().isEmpty ? _strings.defaultTag : e.tag;
       groups.putIfAbsent(key, () => []).add(e);
     }
     return groups.values.toList();
@@ -136,6 +141,9 @@ class _ComposeTabState extends ConsumerState<ComposeTab> {
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
+    final s = ComposeStrings.of(
+      ref.watch(appTraceSettingsProvider.select((x) => x.language)),
+    );
     final state = ref.watch(composeProvider);
     final notifier = ref.read(composeProvider.notifier);
     final groupEnabled = ref.watch(
@@ -155,6 +163,7 @@ class _ComposeTabState extends ConsumerState<ComposeTab> {
             palette: p,
             filterCount: state.countFor,
             onSelectFilter: notifier.setFilter,
+            allLabel: s.filterAll,
           ),
           if (widget.searchVisible)
             Padding(
@@ -162,7 +171,7 @@ class _ComposeTabState extends ConsumerState<ComposeTab> {
               child: CommonSearchField(
                 controller: _searchController,
                 palette: p,
-                placeholder: ComposeStrings.searchHint,
+                placeholder: s.searchHint,
                 onChanged: notifier.setQuery,
                 autoFocus: true,
               ),
@@ -172,6 +181,7 @@ class _ComposeTabState extends ConsumerState<ComposeTab> {
               trackedCount: entries.length,
               unstableCount: state.unstableCount,
               palette: p,
+              strings: s,
             ),
             Divider(height: 1, thickness: 1, color: p.outlineVariant),
           ],
@@ -182,8 +192,8 @@ class _ComposeTabState extends ConsumerState<ComposeTab> {
                       padding: const EdgeInsets.all(24),
                       child: CommonEmptyState(
                         icon: Icons.speed_rounded,
-                        title: ComposeStrings.emptyTitle,
-                        subtitle: ComposeStrings.emptySubtitle,
+                        title: s.emptyTitle,
+                        subtitle: s.emptySubtitle,
                         palette: p,
                       ),
                     ),
@@ -197,13 +207,14 @@ class _ComposeTabState extends ConsumerState<ComposeTab> {
                           final unit = units[index];
                           if (groupEnabled && unit.length > 1) {
                             final tag = unit.first.tag.trim().isEmpty
-                                ? ComposeStrings.defaultTag
+                                ? s.defaultTag
                                 : unit.first.tag;
                             return ComposeGroupCard(
                               groupTitle: tag,
                               entries: unit,
                               expanded: _expandedGroups[tag] ?? false,
                               palette: p,
+                              strings: s,
                               onToggle: () => setState(() {
                                 _expandedGroups[tag] =
                                     !(_expandedGroups[tag] ?? false);

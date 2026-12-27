@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/ui/apptrace_core_ui.dart';
+import '../../data/di/apptrace_providers.dart';
 import 'profiler_metric_card.dart';
 import 'profiler_notifier.dart';
 import 'profiler_strings.dart';
@@ -44,6 +45,9 @@ class _ProfilerTabState extends ConsumerState<ProfilerTab> {
   Widget build(BuildContext context) {
     final p = widget.palette;
     final state = ref.watch(profilerNotifierProvider);
+    final s = ProfilerStrings.of(
+      ref.watch(appTraceSettingsProvider.select((settings) => settings.language)),
+    );
     final fpsColor = state.fps >= 50
         ? p.success
         : state.fps >= 30
@@ -58,31 +62,31 @@ class _ProfilerTabState extends ConsumerState<ProfilerTab> {
           spacing: 12,
           children: [
             ProfilerMetricCard(
-              label: ProfilerStrings.frameRateLabel,
-              value: ProfilerStrings.fpsValue(state.fps),
-              subtitle: ProfilerStrings.slowFramesSubtitle(state.droppedFrames),
+              label: s.frameRateLabel,
+              value: s.fpsValue(state.fps),
+              subtitle: s.slowFramesSubtitle(state.droppedFrames),
               valueColor: fpsColor,
               palette: p,
             ),
             // Heap and thread metrics have no Flutter/Dart equivalent, so they show a placeholder.
             ProfilerMetricCard(
-              label: ProfilerStrings.jvmHeapLabel,
+              label: s.jvmHeapLabel,
               value: ProfilerStrings.unavailableValue,
-              subtitle: ProfilerStrings.jvmHeapSubtitle,
+              subtitle: s.jvmHeapSubtitle,
               valueColor: p.primary,
               palette: p,
             ),
             ProfilerMetricCard(
-              label: ProfilerStrings.nativeHeapLabel,
+              label: s.nativeHeapLabel,
               value: ProfilerStrings.unavailableValue,
-              subtitle: ProfilerStrings.nativeHeapSubtitle,
+              subtitle: s.nativeHeapSubtitle,
               valueColor: p.onSurface,
               palette: p,
             ),
             ProfilerMetricCard(
-              label: ProfilerStrings.threadsLabel,
+              label: s.threadsLabel,
               value: ProfilerStrings.unavailableValue,
-              subtitle: ProfilerStrings.threadsSubtitle,
+              subtitle: s.threadsSubtitle,
               valueColor: p.onSurface,
               palette: p,
             ),
@@ -102,7 +106,7 @@ class _ProfilerTabState extends ConsumerState<ProfilerTab> {
                   ),
                 ),
                 child: Text(
-                  ProfilerStrings.resetJank,
+                  s.resetJank,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,

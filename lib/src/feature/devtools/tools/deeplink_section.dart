@@ -6,12 +6,17 @@ import 'package:apptrace_flutter/src/core/ui/widgets/common_button.dart';
 
 import 'device_tools_notifier.dart';
 import 'tools_section_card.dart';
-import 'tools_strings.dart';
+import '../devtools_strings.dart';
 
 class DeepLinkSection extends ConsumerStatefulWidget {
   final AppTracePalette palette;
+  final DevtoolsStrings strings;
 
-  const DeepLinkSection({super.key, required this.palette});
+  const DeepLinkSection({
+    super.key,
+    required this.palette,
+    required this.strings,
+  });
 
   @override
   ConsumerState<DeepLinkSection> createState() => _DeepLinkSectionState();
@@ -27,33 +32,36 @@ class _DeepLinkSectionState extends ConsumerState<DeepLinkSection> {
   }
 
   Future<void> _launch() async {
-    await ref.read(deviceToolsProvider.notifier).launchDeeplink(_controller.text);
+    await ref
+        .read(deviceToolsProvider.notifier)
+        .launchDeeplink(_controller.text, strings: widget.strings);
   }
 
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
+    final s = widget.strings;
     final state = ref.watch(deviceToolsProvider);
     final canLaunch = _controller.text.trim().isNotEmpty;
     return ToolsSectionCard(
-      title: ToolsStrings.deeplinkTitle,
+      title: s.deeplinkTitle,
       palette: p,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           TextField(
             controller: _controller,
-            decoration: const InputDecoration(
-              hintText: ToolsStrings.deeplinkPlaceholder,
+            decoration: InputDecoration(
+              hintText: s.deeplinkPlaceholder,
               isDense: true,
-              border: OutlineInputBorder(),
+              border: const OutlineInputBorder(),
             ),
             onChanged: (_) => setState(() {}),
             onSubmitted: (_) => _launch(),
           ),
           const SizedBox(height: 10),
           CommonButton(
-            label: ToolsStrings.launchDeeplink,
+            label: s.launchDeeplink,
             palette: p,
             enabled: canLaunch,
             onClick: canLaunch ? _launch : null,

@@ -43,14 +43,17 @@ class MockRuleEditorScreen extends ConsumerStatefulWidget {
     this.draftSeed,
   });
 
-
   @override
-  ConsumerState<MockRuleEditorScreen> createState() => _MockRuleEditorScreenState();
+  ConsumerState<MockRuleEditorScreen> createState() =>
+      _MockRuleEditorScreenState();
 }
 
 class _MockRuleEditorScreenState extends ConsumerState<MockRuleEditorScreen> {
   final PageController _pageController = PageController();
   int _tabIndex = 0;
+
+  MockStrings get _strings =>
+      MockStrings.of(ref.read(appTraceSettingsProvider).language);
 
   @override
   void dispose() {
@@ -95,8 +98,8 @@ class _MockRuleEditorScreenState extends ConsumerState<MockRuleEditorScreen> {
     }
     final confirmed = await showDeleteConfirmBottomSheet(
       context,
-      title: MockStrings.format(MockStrings.deleteTitle, [1]),
-      message: MockStrings.deleteMessage,
+      title: _strings.deleteTitle(1),
+      message: _strings.deleteMessage,
       palette: widget.palette,
     );
     if (confirmed != true || !mounted) return;
@@ -107,11 +110,12 @@ class _MockRuleEditorScreenState extends ConsumerState<MockRuleEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
+    final s = MockStrings.of(ref.watch(appTraceSettingsProvider).language);
     final existing = widget.existingRule;
     final draft = ref.watch(mockRuleEditorProvider(_seed));
     final title = existing == null
-        ? '${MockStrings.editorTitleCreate} • ${draft.method}'
-        : '${MockStrings.editorTitleEdit} • ${draft.method} ${existing.pathPattern}';
+        ? '${s.editorTitleCreate} • ${draft.method}'
+        : '${s.editorTitleEdit} • ${draft.method} ${existing.pathPattern}';
 
     return CommonScaffold(
       palette: p,
@@ -124,10 +128,10 @@ class _MockRuleEditorScreenState extends ConsumerState<MockRuleEditorScreen> {
         ),
       ],
       headerBottomContent: CommonTabBar(
-        tabs: const [
-          CommonTabItem(label: MockStrings.ruleTab),
-          CommonTabItem(label: MockStrings.headersTab),
-          CommonTabItem(label: MockStrings.bodyTab),
+        tabs: [
+          CommonTabItem(label: s.ruleTab),
+          CommonTabItem(label: s.headersTab),
+          CommonTabItem(label: s.bodyTab),
         ],
         selectedIndex: _tabIndex,
         palette: p,
@@ -136,7 +140,7 @@ class _MockRuleEditorScreenState extends ConsumerState<MockRuleEditorScreen> {
       bottomBar: Padding(
         padding: const EdgeInsets.all(16),
         child: CommonButton(
-          label: existing == null ? MockStrings.saveRule : MockStrings.updateRule,
+          label: existing == null ? s.saveRule : s.updateRule,
           palette: p,
           enabled: draft.isValid,
           onClick: _save,

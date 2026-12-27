@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/ui/theme/apptrace_theme.dart';
 import 'compose_colors.dart';
-import 'compose_strings.dart';
 
 class ComposeFilterRow extends StatefulWidget {
   final List<String> filters;
@@ -10,6 +9,7 @@ class ComposeFilterRow extends StatefulWidget {
   final AppTracePalette palette;
   final int Function(String filter) filterCount;
   final ValueChanged<String> onSelectFilter;
+  final String allLabel;
 
   const ComposeFilterRow({
     super.key,
@@ -18,6 +18,7 @@ class ComposeFilterRow extends StatefulWidget {
     required this.palette,
     required this.filterCount,
     required this.onSelectFilter,
+    required this.allLabel,
   });
 
   @override
@@ -68,7 +69,7 @@ class _ComposeFilterRowState extends State<ComposeFilterRow> {
                 final active = widget.activeFilter == filter;
                 final color = composeStabilityColor(p, filter);
                 final label = filter == 'ALL'
-                    ? '${ComposeStrings.filterAll} ($count)'
+                    ? '${widget.allLabel} ($count)'
                     : '$filter ($count)';
                 final key = _chipKeys.putIfAbsent(filter, GlobalKey.new);
                 return Material(

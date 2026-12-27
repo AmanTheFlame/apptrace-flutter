@@ -1,7 +1,3 @@
-import 'package:apptrace_flutter/src/domain/format/app_trace_format.dart';
-
-import 'leaks_strings.dart';
-
 /// A watched object that was still reachable after the check delay.
 class LeakReport {
   final int id;
@@ -25,14 +21,11 @@ class LeakReport {
   /// Plain-text summary used by the Copy action.
   String toSummary() {
     final buffer = StringBuffer()
-      ..writeln(LeaksStrings.summaryHeader)
+      ..writeln('Memory Leak Detected')
       ..writeln('Class: $className')
       ..writeln('Reason: $reason')
       ..writeln('Retained: $retainedMillis ms')
       ..writeln('Heap: $heapUsedMb MB');
     return buffer.toString();
   }
-
-  String get detailLine =>
-      '$reason · ${AppTraceFormat.time(detectedAtMillis)} · $heapUsedMb MB heap';
 }

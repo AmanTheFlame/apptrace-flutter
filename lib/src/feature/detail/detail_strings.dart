@@ -1,70 +1,306 @@
-/// Detail-screen copy ported from `apptrace_detail_*` Android resources.
+import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
+
+/// Localized copy for the detail feature (network and event detail screens, replay sheet).
 class DetailStrings {
-  const DetailStrings._();
+  final AppTraceLanguage language;
 
-  static const tabOverview = 'Overview';
-  static const tabRequest = 'Request';
-  static const tabResponse = 'Response';
-  static const tabMock = 'Mock';
-  static const tabReplay = 'Replay';
-  static const tabSummary = 'Summary';
-  static const tabStack = 'Stack Trace';
-  static const tabDetails = 'Details';
-  static const tabProperties = 'Properties';
+  // Tabs
+  final String tabOverview;
+  final String tabRequest;
+  final String tabResponse;
+  final String tabMock;
+  final String tabReplay;
+  final String tabSummary;
+  final String tabStack;
+  final String tabProperties;
 
-  static const searchHint = 'Search headers, URL, body…';
-  static const searching = 'Searching…';
-  static String matchCount(int current, int total) =>
-      '$current / $total matches';
-  static const noMatches = '0 matches';
-  static const previousMatch = 'Previous match';
-  static const nextMatch = 'Next match';
-  static const copyCurl = 'Copy cURL';
-  static const shareDetail = 'Share';
+  // Header actions & search
+  final String searchHint;
+  final String noMatches;
+  final String previousMatch;
+  final String nextMatch;
+  final String copyCurl;
+  final String shareDetail;
 
-  static const latency = 'Latency';
-  static const connectionDetails = 'Connection & Details';
-  static const securityTls = 'Security (TLS / SSL)';
-  static const timingAndSize = 'Timing & Size';
-  static const tlsVersion = 'TLS Version';
-  static const cipherSuite = 'Cipher Suite';
-  static const requestTime = 'Request time';
-  static const responseTime = 'Response time';
-  static const duration = 'Duration';
-  static const requestSize = 'Request size';
-  static const responseSize = 'Response size';
-  static const totalSize = 'Total size';
-  static const protocol = 'Protocol';
-  static const statusCode = 'Status';
-  static const notAvailable = '—';
+  // Overview
+  final String latency;
+  final String connectionDetails;
+  final String securityTls;
+  final String timingAndSize;
+  final String tlsVersion;
+  final String cipherSuite;
+  final String requestTime;
+  final String responseTime;
+  final String duration;
+  final String requestSize;
+  final String responseSize;
+  final String totalSize;
+  final String protocol;
+  final String statusCode;
+  final String notAvailable;
+  final String badgeError;
 
-  static const requestHeaders = 'Request Headers';
-  static const responseHeaders = 'Response Headers';
-  static const requestBody = 'Request Body';
-  static const responseBody = 'Response Body';
-  static const noRequestHeaders = 'No request headers were sent with this call.';
-  static const noResponseHeaders =
-      'No response headers were returned from the server.';
-  static const noRequestBody = 'None attached';
-  static const noResponseBody = 'None returned';
+  // Request & response
+  final String requestHeaders;
+  final String responseHeaders;
+  final String requestBody;
+  final String responseBody;
+  final String noRequestHeaders;
+  final String noResponseHeaders;
+  final String noRequestBody;
+  final String noResponseBody;
 
-  static const createMockForEndpoint = 'Create Mock for This Endpoint';
-  static const noMockForEndpoint = 'No Mock for This Endpoint';
-  static const noMockForEndpointHint =
-      'Create a mock from this response or fill in the rule below.';
-  static String endpointMocks(int total, int active) =>
-      'Endpoint Mocks ($total · $active active)';
+  // Mock
+  final String createMockForEndpoint;
+  final String noMockForEndpoint;
+  final String noMockForEndpointHint;
 
-  static const replayRequest = 'Replay Request';
-  static const replayHint = 'Edit the method, URL, headers, or body and re-send.';
+  // Replay
+  final String replayRequest;
+  final String replayHint;
 
-  static const noStackTrace = 'No stack trace available';
-  static const noStackTraceHint = 'No stack trace was captured for this event.';
-  static String blockedMs(int ms) => 'Blocked: $ms ms';
-  static const timestamp = 'Timestamp';
-  static const eventLabel = 'Event';
-  static const sourceLabel = 'Source';
-  static const typeLabel = 'Type';
-  static const badgeMocked = 'MOCKED';
-  static const badgeError = 'ERR';
+  // Event summary & stack
+  final String noStackTrace;
+  final String noStackTraceHint;
+  final String timestamp;
+  final String eventLabel;
+  final String sourceLabel;
+  final String typeLabel;
+
+  // Replay & edit sheet
+  final String replayEditTitle;
+  final String pending;
+  final String methodLabel;
+  final String urlLabel;
+  final String headersLabel;
+  final String largeBodyNotice;
+  final String replaceWithCustomBody;
+  final String bodyLabel;
+  final String restoreOriginalLargeBody;
+  final String sending;
+  final String sendReplay;
+
+  const DetailStrings._({
+    required this.language,
+    required this.tabOverview,
+    required this.tabRequest,
+    required this.tabResponse,
+    required this.tabMock,
+    required this.tabReplay,
+    required this.tabSummary,
+    required this.tabStack,
+    required this.tabProperties,
+    required this.searchHint,
+    required this.noMatches,
+    required this.previousMatch,
+    required this.nextMatch,
+    required this.copyCurl,
+    required this.shareDetail,
+    required this.latency,
+    required this.connectionDetails,
+    required this.securityTls,
+    required this.timingAndSize,
+    required this.tlsVersion,
+    required this.cipherSuite,
+    required this.requestTime,
+    required this.responseTime,
+    required this.duration,
+    required this.requestSize,
+    required this.responseSize,
+    required this.totalSize,
+    required this.protocol,
+    required this.statusCode,
+    required this.notAvailable,
+    required this.badgeError,
+    required this.requestHeaders,
+    required this.responseHeaders,
+    required this.requestBody,
+    required this.responseBody,
+    required this.noRequestHeaders,
+    required this.noResponseHeaders,
+    required this.noRequestBody,
+    required this.noResponseBody,
+    required this.createMockForEndpoint,
+    required this.noMockForEndpoint,
+    required this.noMockForEndpointHint,
+    required this.replayRequest,
+    required this.replayHint,
+    required this.noStackTrace,
+    required this.noStackTraceHint,
+    required this.timestamp,
+    required this.eventLabel,
+    required this.sourceLabel,
+    required this.typeLabel,
+    required this.replayEditTitle,
+    required this.pending,
+    required this.methodLabel,
+    required this.urlLabel,
+    required this.headersLabel,
+    required this.largeBodyNotice,
+    required this.replaceWithCustomBody,
+    required this.bodyLabel,
+    required this.restoreOriginalLargeBody,
+    required this.sending,
+    required this.sendReplay,
+  });
+
+  static const english = DetailStrings._(
+    language: AppTraceLanguage.english,
+    tabOverview: 'Overview',
+    tabRequest: 'Request',
+    tabResponse: 'Response',
+    tabMock: 'Mock',
+    tabReplay: 'Replay',
+    tabSummary: 'Summary',
+    tabStack: 'Stack Trace',
+    tabProperties: 'Properties',
+    searchHint: 'Search headers, URL, body…',
+    noMatches: '0 matches',
+    previousMatch: 'Previous match',
+    nextMatch: 'Next match',
+    copyCurl: 'Copy cURL',
+    shareDetail: 'Share',
+    latency: 'Latency',
+    connectionDetails: 'Connection & Details',
+    securityTls: 'Security (TLS / SSL)',
+    timingAndSize: 'Timing & Size',
+    tlsVersion: 'TLS Version',
+    cipherSuite: 'Cipher Suite',
+    requestTime: 'Request time',
+    responseTime: 'Response time',
+    duration: 'Duration',
+    requestSize: 'Request size',
+    responseSize: 'Response size',
+    totalSize: 'Total size',
+    protocol: 'Protocol',
+    statusCode: 'Status',
+    notAvailable: '—',
+    badgeError: 'ERR',
+    requestHeaders: 'Request Headers',
+    responseHeaders: 'Response Headers',
+    requestBody: 'Request Body',
+    responseBody: 'Response Body',
+    noRequestHeaders: 'No request headers were sent with this call.',
+    noResponseHeaders: 'No response headers were returned from the server.',
+    noRequestBody: 'None attached',
+    noResponseBody: 'None returned',
+    createMockForEndpoint: 'Create Mock for This Endpoint',
+    noMockForEndpoint: 'No Mock for This Endpoint',
+    noMockForEndpointHint:
+        'Create a mock from this response or fill in the rule below.',
+    replayRequest: 'Replay Request',
+    replayHint: 'Edit the method, URL, headers, or body and re-send.',
+    noStackTrace: 'No stack trace available',
+    noStackTraceHint: 'No stack trace was captured for this event.',
+    timestamp: 'Timestamp',
+    eventLabel: 'Event',
+    sourceLabel: 'Source',
+    typeLabel: 'Type',
+    replayEditTitle: 'Replay & Edit Request',
+    pending: 'Pending',
+    methodLabel: 'Method',
+    urlLabel: 'URL',
+    headersLabel: 'Headers (Key: Value per line)',
+    largeBodyNotice: 'The full original payload will be sent on replay without loading it into the text editor.',
+    replaceWithCustomBody: 'Replace with custom body',
+    bodyLabel: 'Body',
+    restoreOriginalLargeBody: 'Restore original large body',
+    sending: 'Sending...',
+    sendReplay: 'Send Replay',
+  );
+
+  static const bangla = DetailStrings._(
+    language: AppTraceLanguage.bangla,
+    tabOverview: 'সারসংক্ষেপ',
+    tabRequest: 'রিকোয়েস্ট',
+    tabResponse: 'রেসপন্স',
+    tabMock: 'মক',
+    tabReplay: 'রিপ্লে',
+    tabSummary: 'সারাংশ',
+    tabStack: 'স্ট্যাক ট্রেস',
+    tabProperties: 'প্রপার্টি',
+    searchHint: 'হেডার, URL, বডি খুঁজুন…',
+    noMatches: '0 মিল',
+    previousMatch: 'আগের মিল',
+    nextMatch: 'পরের মিল',
+    copyCurl: 'cURL কপি',
+    shareDetail: 'শেয়ার',
+    latency: 'লেটেন্সি',
+    connectionDetails: 'কানেকশন ও বিস্তারিত',
+    securityTls: 'সিকিউরিটি (TLS / SSL)',
+    timingAndSize: 'সময় ও সাইজ',
+    tlsVersion: 'TLS ভার্সন',
+    cipherSuite: 'সাইফার স্যুট',
+    requestTime: 'রিকোয়েস্ট সময়',
+    responseTime: 'রেসপন্স সময়',
+    duration: 'সময়কাল',
+    requestSize: 'রিকোয়েস্ট সাইজ',
+    responseSize: 'রেসপন্স সাইজ',
+    totalSize: 'মোট সাইজ',
+    protocol: 'প্রোটোকল',
+    statusCode: 'স্ট্যাটাস',
+    notAvailable: '—',
+    badgeError: 'ত্রুটি',
+    requestHeaders: 'রিকোয়েস্ট হেডার',
+    responseHeaders: 'রেসপন্স হেডার',
+    requestBody: 'রিকোয়েস্ট বডি',
+    responseBody: 'রেসপন্স বডি',
+    noRequestHeaders: 'এই কলে কোনো রিকোয়েস্ট হেডার পাঠানো হয়নি।',
+    noResponseHeaders: 'সার্ভার থেকে কোনো রেসপন্স হেডার আসেনি।',
+    noRequestBody: 'কোনো বডি যুক্ত নেই',
+    noResponseBody: 'কোনো বডি পাওয়া যায়নি',
+    createMockForEndpoint: 'এই এন্ডপয়েন্টের জন্য মক তৈরি করুন',
+    noMockForEndpoint: 'এই এন্ডপয়েন্টের জন্য কোনো মক নেই',
+    noMockForEndpointHint:
+        'এই রেসপন্স থেকে মক তৈরি করুন অথবা নিচের রুল পূরণ করুন।',
+    replayRequest: 'রিপ্লে রিকোয়েস্ট',
+    replayHint: 'মেথড, URL, হেডার বা বডি সম্পাদনা করে আবার পাঠান।',
+    noStackTrace: 'কোনো স্ট্যাক ট্রেস পাওয়া যায়নি',
+    noStackTraceHint: 'এই ইভেন্টের জন্য কোনো স্ট্যাক ট্রেস ধরা হয়নি।',
+    timestamp: 'টাইমস্ট্যাম্প',
+    eventLabel: 'ইভেন্ট',
+    sourceLabel: 'সোর্স',
+    typeLabel: 'টাইপ',
+    replayEditTitle: 'রিপ্লে ও এডিট রিকোয়েস্ট',
+    pending: 'অপেক্ষমাণ',
+    methodLabel: 'মেথড',
+    urlLabel: 'URL',
+    headersLabel: 'হেডার (প্রতি লাইনে Key: Value)',
+    largeBodyNotice:
+        'মূল পুরো পে-লোড টেক্সট এডিটরে লোড না করেই রিপ্লের সময় পাঠানো হবে।',
+    replaceWithCustomBody: 'কাস্টম বডি দিয়ে বদলান',
+    bodyLabel: 'বডি',
+    restoreOriginalLargeBody: 'মূল বড় বডি ফিরিয়ে আনুন',
+    sending: 'পাঠানো হচ্ছে...',
+    sendReplay: 'রিপ্লে পাঠান',
+  );
+
+  /// Returns localized strings for [language].
+  static DetailStrings of(AppTraceLanguage language) {
+    switch (language) {
+      case AppTraceLanguage.english:
+        return english;
+      case AppTraceLanguage.bangla:
+        return bangla;
+    }
+  }
+
+  bool get _isBangla => language == AppTraceLanguage.bangla;
+
+  String matchCount(int current, int total) =>
+      _isBangla ? '$current / $total টি মিল' : '$current / $total matches';
+
+  String endpointMocks(int total, int active) => _isBangla
+      ? 'এন্ডপয়েন্ট মক ($total · $active সক্রিয়)'
+      : 'Endpoint Mocks ($total · $active active)';
+
+  String blockedMs(int ms) => _isBangla ? 'ব্লকড: $ms ms' : 'Blocked: $ms ms';
+
+  String previousStatus(String status, int durationMs) => _isBangla
+      ? 'আগের স্ট্যাটাস: $status ($durationMs ms)'
+      : 'Previous status: $status (${durationMs}ms)';
+
+  String largeBodyAttached(String size) => _isBangla
+      ? 'বড় রিকোয়েস্ট বডি ($size) যুক্ত'
+      : 'Large request body ($size) attached';
 }

@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:apptrace_flutter/src/core/common/l10n/apptrace_strings.dart';
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
+import 'package:apptrace_flutter/src/data/apptrace_data.dart';
+import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 import 'package:apptrace_flutter/src/feature/compose/compose_tab.dart';
 import 'package:apptrace_flutter/src/feature/leaks/leaks_tab.dart';
 import 'package:apptrace_flutter/src/feature/lifecycle/lifecycle_tab.dart';
 import 'package:apptrace_flutter/src/feature/logcat/logcat_tab.dart';
 import 'package:apptrace_flutter/src/feature/profiler/profiler_tab.dart';
 
+import 'devtools_strings.dart';
 import 'studio/studio_bottom_nav_item.dart';
 import 'studio/studio_labels.dart';
 import 'studio/studio_more_tools_sheet.dart';
@@ -18,7 +22,7 @@ import 'tools/device_tools_tab.dart';
 /// Device Studio screen mirroring Android `DeviceStudioScreen`: Logcat, Leaks,
 /// Profiler, Compose, Lifecycle, Tools, and Screens, with the first four in the
 /// bottom bar and the rest under More.
-class AppTraceDeviceStudioScreen extends StatefulWidget {
+class AppTraceDeviceStudioScreen extends ConsumerStatefulWidget {
   final AppTracePalette palette;
   final AppTraceStrings? strings;
 
@@ -38,12 +42,12 @@ class AppTraceDeviceStudioScreen extends StatefulWidget {
   }
 
   @override
-  State<AppTraceDeviceStudioScreen> createState() =>
+  ConsumerState<AppTraceDeviceStudioScreen> createState() =>
       _AppTraceDeviceStudioScreenState();
 }
 
 class _AppTraceDeviceStudioScreenState
-    extends State<AppTraceDeviceStudioScreen> {
+    extends ConsumerState<AppTraceDeviceStudioScreen> {
   static const _primaryTabs = [
     StudioTab.logcat,
     StudioTab.leaks,
@@ -60,9 +64,12 @@ class _AppTraceDeviceStudioScreenState
   bool _searchVisible = false;
   int _clearTrigger = 0;
 
-  AppTraceStrings get _strings => widget.strings ?? AppTraceStrings.english;
+  AppTraceLanguage get _language =>
+      widget.strings?.language ?? ref.read(appTraceSettingsProvider).language;
 
-  StudioLabels get _labels => StudioLabels.of(_strings.language);
+  StudioLabels get _labels => StudioLabels.of(_language);
+
+  DevtoolsStrings get _devtools => DevtoolsStrings.of(_language);
 
   void _selectTab(StudioTab tab) {
     FocusScope.of(context).unfocus();
@@ -80,6 +87,7 @@ class _AppTraceDeviceStudioScreenState
       tabs: _overflowTabs,
       selected: _selected,
       labels: _labels,
+      devtoolsStrings: _devtools,
       palette: widget.palette,
       strings: widget.strings,
     );
@@ -99,14 +107,16 @@ class _AppTraceDeviceStudioScreenState
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(appTraceSettingsProvider);
     final p = widget.palette;
     final labels = _labels;
+    final devtools = _devtools;
     final headerIconTint = p.isDark ? p.onSurface : p.onPrimary;
 
     return CommonScaffold(
       palette: p,
       strings: widget.strings,
-      title: _strings.deviceStudio,
+      title: devtools.core.deviceStudio,
       subtitle: _selected.label(labels),
       onBack: () => Navigator.of(context).maybePop(),
       actions: [
@@ -131,7 +141,7 @@ class _AppTraceDeviceStudioScreenState
         color: p.surface,
         child: KeyedSubtree(
           key: ValueKey(_selected),
-          child: _buildBody(p, labels),
+          child: _buildBody(p, labels, devtools),
         ),
       ),
     );
@@ -176,7 +186,11 @@ class _AppTraceDeviceStudioScreenState
     );
   }
 
-  Widget _buildBody(AppTracePalette p, StudioLabels labels) {
+  Widget _buildBody(
+    AppTracePalette p,
+    StudioLabels labels,
+    DevtoolsStrings devtools,
+  ) {
     return switch (_selected) {
       StudioTab.logcat => LogcatTab(
         palette: p,
@@ -203,7 +217,7 @@ class _AppTraceDeviceStudioScreenState
         searchVisible: _searchVisible,
         clearTrigger: _clearTrigger,
       ),
-      StudioTab.tools => DeviceToolsTab(palette: p),
+      StudioTab.tools => DeviceToolsTab(palette: p, strings: devtools),
       StudioTab.screens => StudioScreensTab(
         palette: p,
         labels: labels,

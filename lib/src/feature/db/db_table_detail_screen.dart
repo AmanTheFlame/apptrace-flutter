@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 
+import 'package:apptrace_flutter/src/core/common/l10n/apptrace_strings.dart';
+
 import 'db_entry_row.dart';
+import 'db_strings.dart';
 import 'db_table_logic.dart';
 
 /// Shows the rows of one table (or one preference store) with search and
@@ -16,11 +19,13 @@ class AppTraceDbTableDetailScreen extends StatefulWidget {
   final VoidCallback? onCopyJson;
   final VoidCallback? onClear;
   final VoidCallback? onBack;
+  final AppTraceLanguage language;
 
   const AppTraceDbTableDetailScreen({
     super.key,
     required this.table,
     required this.palette,
+    this.language = AppTraceLanguage.english,
     this.revealed = false,
     this.onToggleReveal,
     this.onCopyJson,
@@ -51,23 +56,23 @@ class _AppTraceDbTableDetailScreenState
   Widget build(BuildContext context) {
     final p = widget.palette;
     final table = widget.table;
+    final s = DbStrings.of(widget.language);
+    final shared = AppTraceStrings.of(widget.language);
     final masked = isMasked(table, widget.revealed ? {table.name} : {});
     final rows = filterRows(table.rows, _query);
     final placeholder =
-        _isPreference ? 'Search keys or values...' : 'Filter rows...';
-    final hint = _isPreference
-        ? 'Tap any key to expand or copy value'
-        : 'Tap any row to expand or copy';
+        _isPreference ? s.searchKeysHint : s.filterRowsHint;
+    final hint = _isPreference ? s.tapKeyHint : s.tapRowHint;
 
     return CommonScaffold(
       palette: p,
       title: table.name,
-      subtitle: '${table.rowCount} rows',
+      subtitle: s.rowsCount(table.rowCount),
       onBack: widget.onBack ?? () => Navigator.of(context).maybePop(),
       actions: [
         if (widget.onToggleReveal != null)
           IconButton(
-            tooltip: widget.revealed ? 'Hide values' : 'Reveal values',
+            tooltip: widget.revealed ? s.hideValues : s.revealValues,
             onPressed: widget.onToggleReveal,
             icon: Icon(
               widget.revealed ? Icons.visibility_off : Icons.visibility,
@@ -76,13 +81,13 @@ class _AppTraceDbTableDetailScreenState
           ),
         if (widget.onCopyJson != null)
           IconButton(
-            tooltip: 'Copy JSON',
+            tooltip: s.copyJson,
             onPressed: widget.onCopyJson,
             icon: Icon(Icons.copy, color: p.onPrimary),
           ),
         if (widget.onClear != null)
           IconButton(
-            tooltip: 'Clear',
+            tooltip: shared.actionClear,
             onPressed: widget.onClear,
             icon: Icon(Icons.delete_outline, color: p.onPrimary),
           ),
@@ -111,18 +116,18 @@ class _AppTraceDbTableDetailScreenState
                 ? CommonEmptyState(
                     icon: Icons.table_rows_outlined,
                     title: _isPreference
-                        ? 'No keys stored'
-                        : 'No rows in table',
-                    subtitle: 'This table is currently empty.',
+                        ? s.noKeysStored
+                        : s.noRowsInTable,
+                    subtitle: s.emptyTableSubtitle,
                     palette: p,
                   )
                 : rows.isEmpty
                     ? CommonEmptyState(
                         icon: Icons.search_off,
                         title: _isPreference
-                            ? 'No matching keys'
-                            : 'No matching rows',
-                        subtitle: 'Try clearing your search filter.',
+                            ? s.noMatchingKeys
+                            : s.noMatchingRows,
+                        subtitle: s.clearFilterSubtitle,
                         palette: p,
                       )
                     : ListView.separated(

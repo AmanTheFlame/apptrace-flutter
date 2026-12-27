@@ -6,6 +6,7 @@ import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 import 'package:apptrace_flutter/src/feature/detail/apptrace_feature_detail.dart';
 import 'package:apptrace_flutter/src/feature/feed/mvi/feed_notifier.dart';
+import 'package:apptrace_flutter/src/feature/feed/feed_strings.dart';
 import 'package:apptrace_flutter/src/feature/feed/util/feed_grouping.dart';
 import 'package:apptrace_flutter/src/feature/feed/util/feed_tones.dart';
 import 'package:apptrace_flutter/src/feature/feed/widgets/feed_event_source_row.dart';
@@ -150,9 +151,9 @@ class _AppTraceFeedTabState extends ConsumerState<AppTraceFeedTab> {
     if (count == 0) return;
     final confirmed = await showDeleteConfirmBottomSheet(
       context,
-      title: 'Delete $count ${count == 1 ? 'item' : 'items'}?',
-      message:
-          'This will permanently remove the selected activity ${count == 1 ? 'entry' : 'entries'}.',
+      title: FeedStrings.of(widget.settings.language).deleteItemsTitle(count),
+      message: FeedStrings.of(widget.settings.language)
+          .deleteItemsMessage(count),
       palette: p,
     );
     if (confirmed == true && mounted) {
@@ -224,6 +225,7 @@ class _AppTraceFeedTabState extends ConsumerState<AppTraceFeedTab> {
   Widget build(BuildContext context) {
     final p = widget.palette;
     final s = AppTraceStrings.of(widget.settings.language);
+    final feedStrings = FeedStrings.of(widget.settings.language);
     final inspector = ref.watch(inspectorNotifierProvider);
     final feed = ref.watch(feedNotifierProvider);
     final view = inspector.copyWith(logs: widget.logs, events: widget.events);
@@ -356,6 +358,7 @@ class _AppTraceFeedTabState extends ConsumerState<AppTraceFeedTab> {
                 child: FeedEventSourceRow(
                   palette: p,
                   allLabel: s.filterAll,
+                  strings: feedStrings,
                   totalCount: eventCount,
                   counts: eventCounts,
                   activeSource: feed.activeEventSource,
@@ -378,6 +381,7 @@ class _AppTraceFeedTabState extends ConsumerState<AppTraceFeedTab> {
                     groupEvents: widget.settings.groupEventItemsEnabled,
                     groupCrashes: widget.settings.groupCrashItemsEnabled,
                     groupAnrs: widget.settings.groupAnrItemsEnabled,
+                    strings: feedStrings,
                   );
                   return Stack(
                     children: [

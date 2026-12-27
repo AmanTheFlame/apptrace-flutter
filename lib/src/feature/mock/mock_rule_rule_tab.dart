@@ -1,4 +1,5 @@
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
+import 'package:apptrace_flutter/src/data/di/apptrace_providers.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,6 +45,7 @@ class _MockRuleRuleTabState extends ConsumerState<MockRuleRuleTab> {
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
+    final s = MockStrings.of(ref.watch(appTraceSettingsProvider).language);
     final notifier = ref.read(mockRuleEditorProvider(widget.seed).notifier);
     final draft = ref.watch(mockRuleEditorProvider(widget.seed));
     ref.listen(mockRuleEditorProvider(widget.seed), (previous, next) {
@@ -57,15 +59,18 @@ class _MockRuleRuleTabState extends ConsumerState<MockRuleRuleTab> {
       children: [
         CommonCard(
           palette: p,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 8,
+          ),
           child: SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(
-              MockStrings.ruleEnabled,
+              s.ruleEnabled,
               style: TextStyle(color: p.onSurface, fontWeight: FontWeight.w600),
             ),
             subtitle: Text(
-              MockStrings.ruleEnabledHint,
+              s.ruleEnabledHint,
               style: TextStyle(color: p.onSurfaceVariant, fontSize: 12),
             ),
             value: draft.enabled,
@@ -83,8 +88,8 @@ class _MockRuleRuleTabState extends ConsumerState<MockRuleRuleTab> {
         ),
         const SizedBox(height: 16),
         CommonTextField(
-          label: MockStrings.pathPatternLabel,
-          placeholder: MockStrings.pathPatternPlaceholder,
+          label: s.pathPatternLabel,
+          placeholder: s.pathPatternPlaceholder,
           palette: p,
           controller: _pathController,
           onChanged: notifier.setPath,
@@ -94,7 +99,7 @@ class _MockRuleRuleTabState extends ConsumerState<MockRuleRuleTab> {
           children: [
             Expanded(
               child: MockRuleNumberField(
-                label: MockStrings.statusCodeLabel,
+                label: s.statusCodeLabel,
                 palette: p,
                 controller: _statusController,
                 maxLength: 3,
@@ -104,7 +109,7 @@ class _MockRuleRuleTabState extends ConsumerState<MockRuleRuleTab> {
             const SizedBox(width: 12),
             Expanded(
               child: MockRuleNumberField(
-                label: MockStrings.delayLabel,
+                label: s.delayLabel,
                 palette: p,
                 controller: _delayController,
                 maxLength: 6,

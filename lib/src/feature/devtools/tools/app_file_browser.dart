@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../devtools_strings.dart';
+
 /// Metadata for a single file or directory inside [AppFileBrowser].
 class AppFileEntry {
   final String name;
@@ -50,17 +52,21 @@ class AppFileBrowser {
     return entries;
   }
 
-  static String readPreview(File file, {int maxChars = 4000}) {
+  static String readPreview(
+    File file, {
+    int maxChars = 4000,
+    DevtoolsStrings strings = DevtoolsStrings.english,
+  }) {
     if (!file.existsSync()) return '';
     try {
       final content = file.readAsStringSync();
       if (content.length > maxChars) {
         final total = file.lengthSync();
-        return '${content.substring(0, maxChars)}\n… (truncated, $total bytes total)';
+        return '${content.substring(0, maxChars)}\n${strings.truncatedPreview(total)}';
       }
       return content;
     } catch (e) {
-      return 'Unable to preview: $e';
+      return strings.unableToPreview(e);
     }
   }
 

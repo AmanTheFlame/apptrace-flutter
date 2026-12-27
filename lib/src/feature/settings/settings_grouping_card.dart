@@ -4,7 +4,7 @@ import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 
 import 'settings_group_toggle_row.dart';
-import 'settings_labels.dart';
+import 'settings_strings.dart';
 
 typedef SettingsUpdate = void Function(
   AppTraceSettings Function(AppTraceSettings current) transform,
@@ -32,59 +32,59 @@ class _SettingsGroupingCardState extends State<SettingsGroupingCard> {
   @override
   Widget build(BuildContext context) {
     final s = widget.settings;
+    final strings = SettingsStrings.of(s.language);
     final items = <_GroupItem>[
       _GroupItem(
-        title: 'API Endpoints (HTTP)',
-        subtitle: 'Combine calls with the same method and path',
+        title: strings.groupHttpTitle,
+        subtitle: strings.groupHttpSubtitle,
         enabled: s.groupHttpItemsEnabled,
         apply: (c, v) => c.copyWith(groupHttpItemsEnabled: v),
       ),
       _GroupItem(
-        title: 'Events',
-        subtitle: 'Combine events with the same name and source',
+        title: strings.groupEventsTitle,
+        subtitle: strings.groupEventsSubtitle,
         enabled: s.groupEventItemsEnabled,
         apply: (c, v) => c.copyWith(groupEventItemsEnabled: v),
       ),
       _GroupItem(
-        title: 'Crashes',
-        subtitle: 'Combine crashes with the same exception title',
+        title: strings.groupCrashesTitle,
+        subtitle: strings.groupCrashesSubtitle,
         enabled: s.groupCrashItemsEnabled,
         apply: (c, v) => c.copyWith(groupCrashItemsEnabled: v),
       ),
       _GroupItem(
-        title: 'ANRs',
-        subtitle: 'Combine ANR reports with the same title',
+        title: strings.groupAnrTitle,
+        subtitle: strings.groupAnrSubtitle,
         enabled: s.groupAnrItemsEnabled,
         apply: (c, v) => c.copyWith(groupAnrItemsEnabled: v),
       ),
       _GroupItem(
-        title: 'Mock Rules',
-        subtitle: 'Combine mock rules for the same endpoint path (on by default)',
+        title: strings.groupMockTitle,
+        subtitle: strings.groupMockSubtitle,
         enabled: s.groupMockItemsEnabled,
         apply: (c, v) => c.copyWith(groupMockItemsEnabled: v),
       ),
       _GroupItem(
-        title: 'Lifecycle Screens',
-        subtitle:
-            'Combine transitions for the same Activity, Fragment, or Compose screen',
+        title: strings.groupLifecycleTitle,
+        subtitle: strings.groupLifecycleSubtitle,
         enabled: s.groupLifecycleItemsEnabled,
         apply: (c, v) => c.copyWith(groupLifecycleItemsEnabled: v),
       ),
       _GroupItem(
-        title: 'Compose Recompositions',
-        subtitle: 'Combine composables under the same screen or file',
+        title: strings.groupRecompositionTitle,
+        subtitle: strings.groupRecompositionSubtitle,
         enabled: s.groupRecompositionItemsEnabled,
         apply: (c, v) => c.copyWith(groupRecompositionItemsEnabled: v),
       ),
       _GroupItem(
-        title: 'Memory Leaks',
-        subtitle: 'Combine leak warnings for the same retained class',
+        title: strings.groupLeaksTitle,
+        subtitle: strings.groupLeaksSubtitle,
         enabled: s.groupLeaksItemsEnabled,
         apply: (c, v) => c.copyWith(groupLeaksItemsEnabled: v),
       ),
       _GroupItem(
-        title: 'Logcat',
-        subtitle: 'Combine log entries with the same tag into expandable cards',
+        title: strings.groupLogcatTitle,
+        subtitle: strings.groupLogcatSubtitle,
         enabled: s.groupLogcatItemsEnabled,
         apply: (c, v) => c.copyWith(groupLogcatItemsEnabled: v),
       ),
@@ -93,9 +93,9 @@ class _SettingsGroupingCardState extends State<SettingsGroupingCard> {
 
     return CommonExpandableGroupCard(
       palette: widget.palette,
-      title: SettingsLabels.groupingSection,
-      subtitle: SettingsLabels.groupingSubtitle,
-      countLabel: '$onCount/${items.length}${SettingsLabels.groupingCountSuffix}',
+      title: strings.groupingSection,
+      subtitle: strings.groupingSubtitle,
+      countLabel: strings.groupingCount(onCount, items.length),
       expanded: _expanded,
       onToggle: () => setState(() => _expanded = !_expanded),
       child: Column(

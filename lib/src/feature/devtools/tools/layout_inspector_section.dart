@@ -8,19 +8,25 @@ import 'device_tools_notifier.dart';
 import 'layout_inspector_helper.dart';
 import 'tools_section_card.dart';
 import 'tools_snackbar.dart';
-import 'tools_strings.dart';
+import '../devtools_strings.dart';
 
 class LayoutInspectorSection extends ConsumerWidget {
   final AppTracePalette palette;
+  final DevtoolsStrings strings;
 
-  const LayoutInspectorSection({super.key, required this.palette});
+  const LayoutInspectorSection({
+    super.key,
+    required this.palette,
+    required this.strings,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = palette;
-    final tree = ref.watch(deviceToolsProvider.select((s) => s.layoutTree));
+    final s = strings;
+    final tree = ref.watch(deviceToolsProvider.select((state) => state.layoutTree));
     return ToolsSectionCard(
-      title: ToolsStrings.layoutTitle,
+      title: s.layoutTitle,
       palette: p,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -30,18 +36,20 @@ class LayoutInspectorSection extends ConsumerWidget {
               OutlinedButton(
                 onPressed: () {
                   final nodes = LayoutInspectorHelper.captureTree(context);
-                  ref.read(deviceToolsProvider.notifier).setLayoutNodes(nodes);
+                  ref
+                      .read(deviceToolsProvider.notifier)
+                      .setLayoutNodes(nodes, strings: s);
                 },
-                child: const Text(ToolsStrings.captureTree),
+                child: Text(s.captureTree),
               ),
               if (tree != null) ...[
                 const SizedBox(width: 8),
                 OutlinedButton(
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: tree));
-                    showToolsMessage(context, ToolsStrings.copied);
+                    showToolsMessage(context, s.copied);
                   },
-                  child: const Text(ToolsStrings.copy),
+                  child: Text(s.copy),
                 ),
               ],
             ],
@@ -49,7 +57,7 @@ class LayoutInspectorSection extends ConsumerWidget {
           if (tree != null) ...[
             const SizedBox(height: 10),
             Text(
-              ToolsStrings.layoutTreeLabel,
+              s.layoutTreeLabel,
               style: TextStyle(fontSize: 12, color: p.onSurfaceVariant),
             ),
             const SizedBox(height: 4),

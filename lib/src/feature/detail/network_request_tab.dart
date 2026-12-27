@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
+import 'package:apptrace_flutter/src/data/apptrace_data.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 import 'package:apptrace_flutter/src/feature/detail/detail_strings.dart';
 
 /// Request tab: request headers and request body.
-class NetworkRequestTab extends StatelessWidget {
+class NetworkRequestTab extends ConsumerWidget {
   final NetworkLog log;
   final String searchQuery;
   final AppTracePalette palette;
@@ -18,7 +20,8 @@ class NetworkRequestTab extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = DetailStrings.of(ref.watch(appTraceSettingsProvider).language);
     final body = log.formattedRequestBody;
     return ListView(
       padding: const EdgeInsets.all(12),
@@ -26,13 +29,13 @@ class NetworkRequestTab extends StatelessWidget {
         if (log.requestHeaders.isEmpty)
           CommonEmptyState(
             icon: Icons.http,
-            title: DetailStrings.requestHeaders,
-            subtitle: DetailStrings.noRequestHeaders,
+            title: s.requestHeaders,
+            subtitle: s.noRequestHeaders,
             palette: palette,
           )
         else
           AppTraceCollapsibleHeadersCard(
-            title: DetailStrings.requestHeaders,
+            title: s.requestHeaders,
             headers: log.requestHeaders,
             searchQuery: searchQuery,
             palette: palette,
@@ -41,13 +44,13 @@ class NetworkRequestTab extends StatelessWidget {
         if (body == null || body.isEmpty)
           CommonEmptyState(
             icon: Icons.data_object,
-            title: DetailStrings.requestBody,
-            subtitle: DetailStrings.noRequestBody,
+            title: s.requestBody,
+            subtitle: s.noRequestBody,
             palette: palette,
           )
         else
           AppTracePayloadBodyCard(
-            title: DetailStrings.requestBody,
+            title: s.requestBody,
             rawBody: body,
             searchQuery: searchQuery,
             palette: palette,

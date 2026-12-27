@@ -1,11 +1,13 @@
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
+import 'package:apptrace_flutter/src/data/di/apptrace_providers.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'mock_strings.dart';
 
 /// One mock rule inside an endpoint group card.
-class MockRuleRow extends StatelessWidget {
+class MockRuleRow extends ConsumerWidget {
   final MockRule rule;
   final AppTracePalette palette;
   final bool selected;
@@ -24,8 +26,9 @@ class MockRuleRow extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = palette;
+    final s = MockStrings.of(ref.watch(appTraceSettingsProvider).language);
     final statusColor = !rule.enabled
         ? p.onSurfaceVariant
         : rule.statusCode >= 500
@@ -38,7 +41,7 @@ class MockRuleRow extends StatelessWidget {
         : rule.enabled
         ? p.surface
         : p.surface.withValues(alpha: 0.6);
-    final state = rule.enabled ? MockStrings.rowActive : MockStrings.rowPaused;
+    final state = rule.enabled ? s.rowActive : s.rowPaused;
     final size = AppTraceFormat.bytes(rule.responseBody.length);
 
     return ColoredBox(
@@ -78,7 +81,7 @@ class MockRuleRow extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Delay ${rule.delayMs} ms • $size • $state',
+                      s.ruleDetail(rule.delayMs, size, state),
                       style: AppTraceTokens.bodySm(p.onSurfaceVariant),
                     ),
                   ],

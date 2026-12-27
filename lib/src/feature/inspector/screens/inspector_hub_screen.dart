@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../mvi/inspector_intent.dart';
 import '../mvi/inspector_notifier.dart';
+import '../inspector_strings.dart';
 
 import 'package:apptrace_flutter/src/data/apptrace_data.dart';
 
@@ -495,7 +496,12 @@ class _InspectorHubBodyState extends ConsumerState<_InspectorHubBody> {
           ),
           _navItem(p, index: 1, icon: Icons.science_rounded, label: s.tabMocks),
           _navItem(p, index: 2, icon: Icons.storage_rounded, label: s.tabDb),
-          _navItem(p, index: 3, icon: Icons.send_rounded, label: 'cURL'),
+          _navItem(
+            p,
+            index: 3,
+            icon: Icons.send_rounded,
+            label: InspectorStrings.of(s.language).curlTab,
+          ),
           _navItem(p, index: 4, icon: Icons.tune_rounded, label: s.tabSettings),
         ],
       ),

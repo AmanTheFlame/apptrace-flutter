@@ -4,12 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../devtools_strings.dart';
 import 'app_file_browser.dart';
 import 'background_jobs_registry.dart';
 import 'device_info_collector.dart';
 import 'feature_flag_registry.dart';
 import 'layout_inspector_helper.dart';
-import 'tools_strings.dart';
 
 /// Opens a URI in an external application. Returns `false` when nothing handles it.
 typedef UriLauncher = Future<bool> Function(Uri uri);
@@ -83,7 +83,10 @@ class DeviceToolsNotifier extends Notifier<DeviceToolsState> {
   DeviceToolsState build() => const DeviceToolsState();
 
   /// Launches [raw] as a deeplink. Returns the error text on failure, or null on success.
-  Future<String?> launchDeeplink(String raw) async {
+  Future<String?> launchDeeplink(
+    String raw, {
+    required DevtoolsStrings strings,
+  }) async {
     final normalized = DeviceInfoCollector.normalizeDeeplink(raw);
     if (normalized == null) return null;
 
@@ -95,9 +98,9 @@ class DeviceToolsNotifier extends Notifier<DeviceToolsState> {
     String? error;
     try {
       final launched = await ref.read(urlLauncherProvider)(Uri.parse(normalized));
-      if (!launched) error = ToolsStrings.deeplinkNoActivity(normalized);
+      if (!launched) error = strings.deeplinkNoActivity(normalized);
     } catch (_) {
-      error = ToolsStrings.deeplinkNoActivity(normalized);
+      error = strings.deeplinkNoActivity(normalized);
     }
 
     state = state.copyWith(
@@ -156,10 +159,13 @@ class DeviceToolsNotifier extends Notifier<DeviceToolsState> {
     return ok;
   }
 
-  void setLayoutNodes(List<LayoutNodeSnapshot> nodes) {
+  void setLayoutNodes(
+    List<LayoutNodeSnapshot> nodes, {
+    required DevtoolsStrings strings,
+  }) {
     state = state.copyWith(
       layoutTree: nodes.isEmpty
-          ? ToolsStrings.noActiveWindow
+          ? strings.noActiveWindow
           : LayoutInspectorHelper.formatTree(nodes),
     );
   }

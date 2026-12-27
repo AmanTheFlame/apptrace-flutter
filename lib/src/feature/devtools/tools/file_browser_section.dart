@@ -12,14 +12,19 @@ import 'device_tools_notifier.dart';
 import 'file_browser_row.dart';
 import 'tools_section_card.dart';
 import 'tools_snackbar.dart';
-import 'tools_strings.dart';
+import '../devtools_strings.dart';
 
 const int _maxBrowserEntries = 25;
 
 class FileBrowserSection extends ConsumerStatefulWidget {
   final AppTracePalette palette;
+  final DevtoolsStrings strings;
 
-  const FileBrowserSection({super.key, required this.palette});
+  const FileBrowserSection({
+    super.key,
+    required this.palette,
+    required this.strings,
+  });
 
   @override
   ConsumerState<FileBrowserSection> createState() => _FileBrowserSectionState();
@@ -35,28 +40,30 @@ class _FileBrowserSectionState extends ConsumerState<FileBrowserSection> {
   }
 
   Future<void> _confirmDelete(AppFileEntry entry) async {
+    final s = widget.strings;
     final confirmed = await showDeleteConfirmBottomSheet(
       context,
-      title: ToolsStrings.deleteEntryTitle(entry.name),
-      message: ToolsStrings.deleteEntryMessage(isDirectory: entry.isDirectory),
+      title: s.deleteEntryTitle(entry.name),
+      message: s.deleteEntryMessage(isDirectory: entry.isDirectory),
       palette: widget.palette,
-      confirmLabel: ToolsStrings.delete,
+      confirmLabel: s.core.actionDelete,
     );
     if (confirmed != true || !mounted) return;
     final removed = ref.read(deviceToolsProvider.notifier).deleteBrowserEntry(entry);
     if (removed) {
-      showToolsMessage(context, ToolsStrings.deletedEntry(entry.name));
+      showToolsMessage(context, s.deletedEntry(entry.name));
     }
   }
 
   void _preview(AppFileEntry entry) {
-    final text = AppFileBrowser.readPreview(File(entry.path));
+    final s = widget.strings;
+    final text = AppFileBrowser.readPreview(File(entry.path), strings: s);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => CommonBottomSheet(
-        title: ToolsStrings.previewTitle(entry.name),
+        title: s.previewTitle(entry.name),
         palette: widget.palette,
         child: SelectableText(
           text,
@@ -69,13 +76,14 @@ class _FileBrowserSectionState extends ConsumerState<FileBrowserSection> {
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
+    final s = widget.strings;
     final state = ref.watch(deviceToolsProvider);
     final notifier = ref.read(deviceToolsProvider.notifier);
     final atRoot = state.browserPath == null || state.browserPath == state.browserRootPath;
     final entries = state.browserEntries.take(_maxBrowserEntries).toList();
 
     return ToolsSectionCard(
-      title: ToolsStrings.fileBrowserTitle,
+      title: s.fileBrowserTitle,
       palette: p,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -87,7 +95,7 @@ class _FileBrowserSectionState extends ConsumerState<FileBrowserSection> {
               OutlinedButton(
                 onPressed: () => notifier.selectBrowserRoot(cache: true),
                 child: Text(
-                  ToolsStrings.cacheDirLabel,
+                  s.cacheDirLabel,
                   style: TextStyle(
                     fontWeight: state.browserUsesCache ? FontWeight.bold : null,
                   ),
@@ -96,7 +104,7 @@ class _FileBrowserSectionState extends ConsumerState<FileBrowserSection> {
               OutlinedButton(
                 onPressed: () => notifier.selectBrowserRoot(cache: false),
                 child: Text(
-                  ToolsStrings.filesDirLabel,
+                  s.filesDirLabel,
                   style: TextStyle(
                     fontWeight: state.browserUsesCache ? null : FontWeight.bold,
                   ),
@@ -105,14 +113,14 @@ class _FileBrowserSectionState extends ConsumerState<FileBrowserSection> {
               if (!atRoot)
                 OutlinedButton(
                   onPressed: () => notifier.browserUp(),
-                  child: const Text(ToolsStrings.up),
+                  child: Text(s.up),
                 ),
             ],
           ),
           const SizedBox(height: 10),
           if (entries.isEmpty)
             Text(
-              ToolsStrings.emptyDirectory,
+              s.emptyDirectory,
               style: TextStyle(fontSize: 12, color: p.onSurfaceVariant),
             )
           else
@@ -120,6 +128,7 @@ class _FileBrowserSectionState extends ConsumerState<FileBrowserSection> {
               FileBrowserRow(
                 entry: entry,
                 palette: p,
+                strings: s,
                 onOpen: entry.isDirectory
                     ? () => notifier.openBrowserPath(entry.path)
                     : () => _preview(entry),

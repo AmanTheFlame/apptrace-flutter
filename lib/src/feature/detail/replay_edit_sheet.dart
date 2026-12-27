@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:apptrace_flutter/src/core/network/apptrace_core_network.dart';
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
+import 'package:apptrace_flutter/src/data/apptrace_data.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
+import 'package:apptrace_flutter/src/feature/detail/detail_strings.dart';
 
 /// Threshold above which inline body text editing is guarded to prevent lag/crashes.
 const int maxInlineReplayBodyChars = 32768;
@@ -37,15 +40,11 @@ const List<String> _httpMethods = [
 
 /// Bottom sheet allowing developers to edit Method (dropdown), URL, Headers,
 /// and Body (with >32 KB large-body safety) before replaying a request.
-class ReplayEditSheet extends StatefulWidget {
+class ReplayEditSheet extends ConsumerStatefulWidget {
   final NetworkLog log;
   final AppTracePalette palette;
 
-  const ReplayEditSheet({
-    super.key,
-    required this.log,
-    required this.palette,
-  });
+  const ReplayEditSheet({super.key, required this.log, required this.palette});
 
   static Future<void> show(
     BuildContext context, {
@@ -69,10 +68,10 @@ class ReplayEditSheet extends StatefulWidget {
   }
 
   @override
-  State<ReplayEditSheet> createState() => _ReplayEditSheetState();
+  ConsumerState<ReplayEditSheet> createState() => _ReplayEditSheetState();
 }
 
-class _ReplayEditSheetState extends State<ReplayEditSheet> {
+class _ReplayEditSheetState extends ConsumerState<ReplayEditSheet> {
   late final List<String> _methodOptions;
   late String _method;
   late final TextEditingController _urlController;
@@ -141,8 +140,9 @@ class _ReplayEditSheetState extends State<ReplayEditSheet> {
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
+    final s = DetailStrings.of(ref.watch(appTraceSettingsProvider).language);
     final prevStatus =
-        widget.log.statusCode?.toString() ?? widget.log.error ?? 'Pending';
+        widget.log.statusCode?.toString() ?? widget.log.error ?? s.pending;
     final rawSize = widget.log.formattedRequestBody?.length ?? 0;
 
     return SafeArea(
@@ -157,12 +157,12 @@ class _ReplayEditSheetState extends State<ReplayEditSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Replay & Edit Request',
+                s.replayEditTitle,
                 style: AppTraceTokens.titleLg(p.onSurface),
               ),
               const SizedBox(height: 2),
               Text(
-                'Previous status: $prevStatus (${widget.log.durationMs ?? 0}ms)',
+                s.previousStatus(prevStatus, widget.log.durationMs ?? 0),
                 style: AppTraceTokens.bodySm(p.onSurfaceVariant),
               ),
               const SizedBox(height: 12),
@@ -176,7 +176,7 @@ class _ReplayEditSheetState extends State<ReplayEditSheet> {
                         dropdownColor: p.surface,
                         style: AppTraceTokens.monoMd(p.onSurface),
                         decoration: InputDecoration(
-                          labelText: 'Method',
+                          labelText: s.methodLabel,
                           isDense: true,
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -196,7 +196,7 @@ class _ReplayEditSheetState extends State<ReplayEditSheet> {
                         onChanged: (_) => setState(() {}),
                         style: AppTraceTokens.bodyMd(p.onSurface),
                         decoration: InputDecoration(
-                          labelText: 'URL',
+                          labelText: s.urlLabel,
                           isDense: true,
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -210,7 +210,7 @@ class _ReplayEditSheetState extends State<ReplayEditSheet> {
                         maxLines: 5,
                         style: AppTraceTokens.monoSm(p.onSurface),
                         decoration: InputDecoration(
-                          labelText: 'Headers (Key: Value per line)',
+                          labelText: s.headersLabel,
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -229,12 +229,14 @@ class _ReplayEditSheetState extends State<ReplayEditSheet> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Large request body (${AppTraceFormat.bytes(rawSize)}) attached',
+                                s.largeBodyAttached(
+                                  AppTraceFormat.bytes(rawSize),
+                                ),
                                 style: AppTraceTokens.labelMd(p.onSurface),
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                'The full original payload will be sent on replay without loading it into the text editor.',
+                                s.largeBodyNotice,
                                 style: AppTraceTokens.bodySm(
                                   p.onSurfaceVariant,
                                 ),
@@ -244,7 +246,7 @@ class _ReplayEditSheetState extends State<ReplayEditSheet> {
                                   () => _useOriginalLargeBody = false,
                                 ),
                                 child: Text(
-                                  'Replace with custom body',
+                                  s.replaceWithCustomBody,
                                   style: AppTraceTokens.labelMd(p.primary),
                                 ),
                               ),
@@ -258,7 +260,7 @@ class _ReplayEditSheetState extends State<ReplayEditSheet> {
                           maxLines: 6,
                           style: AppTraceTokens.monoSm(p.onSurface),
                           decoration: InputDecoration(
-                            labelText: 'Body',
+                            labelText: s.bodyLabel,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
@@ -268,11 +270,10 @@ class _ReplayEditSheetState extends State<ReplayEditSheet> {
                           Align(
                             alignment: Alignment.centerLeft,
                             child: TextButton(
-                              onPressed: () => setState(
-                                () => _useOriginalLargeBody = true,
-                              ),
+                              onPressed: () =>
+                                  setState(() => _useOriginalLargeBody = true),
                               child: Text(
-                                'Restore original large body',
+                                s.restoreOriginalLargeBody,
                                 style: AppTraceTokens.labelMd(p.primary),
                               ),
                             ),
@@ -303,7 +304,7 @@ class _ReplayEditSheetState extends State<ReplayEditSheet> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: Text(_isSending ? 'Sending...' : 'Send Replay'),
+                child: Text(_isSending ? s.sending : s.sendReplay),
               ),
             ],
           ),

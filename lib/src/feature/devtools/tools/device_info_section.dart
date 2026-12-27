@@ -3,27 +3,29 @@ import 'package:flutter/services.dart';
 
 import 'package:apptrace_flutter/src/core/ui/theme/apptrace_theme.dart';
 
+import '../devtools_strings.dart';
 import 'device_info_collector.dart';
 import 'tools_section_card.dart';
 import 'tools_snackbar.dart';
-import 'tools_strings.dart';
 
 class DeviceInfoSection extends StatelessWidget {
   final AppTracePalette palette;
+  final DevtoolsStrings strings;
 
-  const DeviceInfoSection({super.key, required this.palette});
+  const DeviceInfoSection({super.key, required this.palette, required this.strings});
 
   @override
   Widget build(BuildContext context) {
+    final s = strings;
     final snapshot = DeviceInfoCollector.collect(context);
     return ToolsSectionCard(
-      title: ToolsStrings.deviceInfoTitle,
+      title: s.deviceInfoTitle,
       palette: palette,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            ToolsStrings.deviceReportLabel,
+            s.deviceReportLabel,
             style: TextStyle(fontSize: 12, color: palette.onSurfaceVariant),
           ),
           const SizedBox(height: 6),
@@ -35,9 +37,9 @@ class DeviceInfoSection extends StatelessWidget {
           OutlinedButton(
             onPressed: () {
               Clipboard.setData(ClipboardData(text: snapshot.toReportText()));
-              showToolsMessage(context, ToolsStrings.copied);
+              showToolsMessage(context, s.copied);
             },
-            child: const Text(ToolsStrings.copyReport),
+            child: Text(s.copyReport),
           ),
         ],
       ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
+import 'package:apptrace_flutter/src/feature/feed/feed_strings.dart';
 import 'package:apptrace_flutter/src/feature/inspector/mvi/inspector_state.dart';
 
 /// Selection key for a network log, shared with the delete flow.
@@ -33,9 +34,10 @@ AppTraceTone networkTone(NetworkLog log) {
   return AppTraceTone.info;
 }
 
-/// Status badge text for HTTP rows: status code, else `ERR`, else `...`.
-String networkBadge(NetworkLog log) =>
-    log.statusCode?.toString() ?? (log.error != null ? 'ERR' : '...');
+/// Status badge text for HTTP rows: status code, else localized error, else `...`.
+String networkBadge(NetworkLog log, FeedStrings strings) =>
+    log.statusCode?.toString() ??
+    (log.error != null ? strings.statusError : '...');
 
 /// Tone for crash, ANR, and event rows.
 AppTraceTone eventTone(TraceEvent event) => switch (event.type) {

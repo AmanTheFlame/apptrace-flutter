@@ -1,4 +1,5 @@
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
+import 'package:apptrace_flutter/src/data/di/apptrace_providers.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,6 +22,7 @@ class MockRuleHeadersTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = palette;
+    final s = MockStrings.of(ref.watch(appTraceSettingsProvider).language);
     final provider = mockRuleEditorProvider(seed);
     final draft = ref.watch(provider);
     final notifier = ref.read(provider.notifier);
@@ -36,14 +38,14 @@ class MockRuleHeadersTab extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${MockStrings.headersTitle} (${headers.length})',
+                    '${s.headersTitle} (${headers.length})',
                     style: TextStyle(
                       color: p.onSurface,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   Text(
-                    MockStrings.headersSubtitle,
+                    s.headersSubtitle,
                     style: TextStyle(color: p.onSurfaceVariant, fontSize: 12),
                   ),
                 ],
@@ -52,10 +54,7 @@ class MockRuleHeadersTab extends ConsumerWidget {
             TextButton.icon(
               onPressed: notifier.addHeader,
               icon: Icon(Icons.add, color: p.primary, size: 18),
-              label: Text(
-                MockStrings.headersAdd,
-                style: TextStyle(color: p.primary),
-              ),
+              label: Text(s.headersAdd, style: TextStyle(color: p.primary)),
             ),
           ],
         ),
@@ -63,8 +62,8 @@ class MockRuleHeadersTab extends ConsumerWidget {
         if (headers.isEmpty)
           CommonEmptyState(
             icon: Icons.http,
-            title: MockStrings.noHeaders,
-            subtitle: MockStrings.noHeadersSubtitle,
+            title: s.noHeaders,
+            subtitle: s.noHeadersSubtitle,
             palette: p,
           )
         else
@@ -75,7 +74,8 @@ class MockRuleHeadersTab extends ConsumerWidget {
                 key: ValueKey(header.id),
                 palette: p,
                 header: header,
-                onKeyChanged: (key) => notifier.updateHeader(header.id, key: key),
+                onKeyChanged: (key) =>
+                    notifier.updateHeader(header.id, key: key),
                 onValueChanged: (value) =>
                     notifier.updateHeader(header.id, value: value),
                 onRemove: () => notifier.removeHeader(header.id),

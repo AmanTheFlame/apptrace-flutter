@@ -11,24 +11,30 @@ import 'package:apptrace_flutter/src/core/ui/widgets/common_status_bottom_sheet.
 import 'package:apptrace_flutter/src/data/apptrace_data.dart';
 
 import '../widget_rebuild_tracker.dart';
+import '../devtools_strings.dart';
 import 'background_jobs_registry.dart';
 import 'bug_snapshot_builder.dart';
 import 'device_info_collector.dart';
 import 'device_tools_notifier.dart';
 import 'tools_section_card.dart';
 import 'tools_snackbar.dart';
-import 'tools_strings.dart';
 
 class QuickAppActionsSection extends ConsumerWidget {
   final AppTracePalette palette;
+  final DevtoolsStrings strings;
 
-  const QuickAppActionsSection({super.key, required this.palette});
+  const QuickAppActionsSection({
+    super.key,
+    required this.palette,
+    required this.strings,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = palette;
+    final s = strings;
     return ToolsSectionCard(
-      title: ToolsStrings.quickActionsTitle,
+      title: s.quickActionsTitle,
       palette: p,
       child: Wrap(
         spacing: 8,
@@ -36,19 +42,19 @@ class QuickAppActionsSection extends ConsumerWidget {
         children: [
           OutlinedButton(
             onPressed: () => _showAppInfo(context),
-            child: const Text(ToolsStrings.appInfo),
+            child: Text(s.appInfo),
           ),
           OutlinedButton(
             onPressed: () => _clearCache(context, ref),
-            child: const Text(ToolsStrings.clearCache),
+            child: Text(s.clearCache),
           ),
           OutlinedButton(
             onPressed: () => _shareBugSnapshot(context, ref),
-            child: const Text(ToolsStrings.bugSnapshot),
+            child: Text(s.bugSnapshot),
           ),
           OutlinedButton(
             onPressed: () => _restart(context),
-            child: const Text(ToolsStrings.restartApp),
+            child: Text(s.restartApp),
           ),
         ],
       ),
@@ -62,7 +68,7 @@ class QuickAppActionsSection extends ConsumerWidget {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => CommonBottomSheet(
-        title: ToolsStrings.appInfo,
+        title: strings.appInfo,
         palette: palette,
         child: SelectableText(
           report,
@@ -75,17 +81,17 @@ class QuickAppActionsSection extends ConsumerWidget {
   Future<void> _clearCache(BuildContext context, WidgetRef ref) async {
     final confirmed = await showCommonWarningBottomSheet(
       context,
-      title: ToolsStrings.clearCacheTitle,
-      message: ToolsStrings.clearCacheMessage,
+      title: strings.clearCacheTitle,
+      message: strings.clearCacheMessage,
       palette: palette,
-      primaryLabel: ToolsStrings.clearCache,
-      secondaryLabel: ToolsStrings.cancel,
+      primaryLabel: strings.clearCache,
+      secondaryLabel: strings.core.actionCancel,
       useErrorButtonColor: true,
     );
     if (confirmed != true || !context.mounted) return;
     final deleted = await ref.read(deviceToolsProvider.notifier).clearCache();
     if (!context.mounted) return;
-    showToolsMessage(context, ToolsStrings.clearCacheResult(deleted));
+    showToolsMessage(context, strings.clearCacheResult(deleted));
   }
 
   Future<void> _shareBugSnapshot(BuildContext context, WidgetRef ref) async {
@@ -102,22 +108,22 @@ class QuickAppActionsSection extends ConsumerWidget {
     );
     final file = XFile.fromData(
       Uint8List.fromList(utf8.encode(markdown)),
-      name: ToolsStrings.bugSnapshotFileName,
+      name: bugSnapshotFileName,
       mimeType: 'text/markdown',
     );
     await SharePlus.instance.share(
-      ShareParams(files: [file], subject: ToolsStrings.bugSnapshotSubject),
+      ShareParams(files: [file], subject: strings.bugSnapshotSubject),
     );
   }
 
   Future<void> _restart(BuildContext context) async {
     final confirmed = await showCommonWarningBottomSheet(
       context,
-      title: ToolsStrings.restartTitle,
-      message: ToolsStrings.restartMessage,
+      title: strings.restartTitle,
+      message: strings.restartMessage,
       palette: palette,
-      primaryLabel: ToolsStrings.restart,
-      secondaryLabel: ToolsStrings.cancel,
+      primaryLabel: strings.restart,
+      secondaryLabel: strings.core.actionCancel,
       useErrorButtonColor: false,
     );
     if (confirmed != true || !context.mounted) return;
@@ -125,3 +131,5 @@ class QuickAppActionsSection extends ConsumerWidget {
     Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
   }
 }
+
+const String bugSnapshotFileName = 'apptrace-bug-snapshot.md';

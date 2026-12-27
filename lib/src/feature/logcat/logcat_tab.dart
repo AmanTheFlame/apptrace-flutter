@@ -1,3 +1,4 @@
+import 'package:apptrace_flutter/src/core/common/l10n/apptrace_strings.dart';
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 import 'package:apptrace_flutter/src/data/di/apptrace_providers.dart';
 import 'package:flutter/material.dart';
@@ -71,16 +72,21 @@ class _LogcatTabState extends ConsumerState<LogcatTab> {
     }
   }
 
+  LogcatStrings get _readStrings =>
+      LogcatStrings.of(ref.read(appTraceSettingsProvider).language);
+
   Future<void> _confirmClear() async {
     final notifier = ref.read(logcatProvider.notifier);
     final count = ref.read(logcatProvider).entries.length;
     if (count == 0) return;
+    final s = _readStrings;
     final confirmed = await showDeleteConfirmBottomSheet(
       context,
-      title: LogcatStrings.clearTitle,
-      message: LogcatStrings.clearMessage(count),
+      title: s.clearTitle,
+      message: s.clearMessage(count),
       palette: widget.palette,
-      confirmLabel: LogcatStrings.clear,
+      confirmLabel: s.clear,
+      strings: AppTraceStrings.of(ref.read(appTraceSettingsProvider).language),
     );
     if (confirmed == true) notifier.clear();
   }
@@ -92,7 +98,7 @@ class _LogcatTabState extends ConsumerState<LogcatTab> {
     messenger
       ?..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(content: Text(LogcatStrings.copied(entry.tag))),
+        SnackBar(content: Text(_readStrings.copied(entry.tag))),
       );
   }
 
@@ -103,6 +109,9 @@ class _LogcatTabState extends ConsumerState<LogcatTab> {
     final notifier = ref.read(logcatProvider.notifier);
     final groupEnabled = ref.watch(
       appTraceSettingsProvider.select((s) => s.groupLogcatItemsEnabled),
+    );
+    final s = LogcatStrings.of(
+      ref.watch(appTraceSettingsProvider.select((settings) => settings.language)),
     );
     const levels = LogcatParser.levels;
     final filtered = LogcatFilter.apply(
@@ -128,7 +137,7 @@ class _LogcatTabState extends ConsumerState<LogcatTab> {
               child: CommonSearchField(
                 controller: _searchController,
                 palette: p,
-                placeholder: LogcatStrings.searchHint,
+                placeholder: s.searchHint,
                 autoFocus: true,
                 onChanged: notifier.setQuery,
               ),
@@ -138,8 +147,8 @@ class _LogcatTabState extends ConsumerState<LogcatTab> {
             child: filtered.isEmpty
                 ? CommonEmptyState(
                     icon: Icons.terminal_rounded,
-                    title: LogcatStrings.emptyTitle,
-                    subtitle: LogcatStrings.emptySubtitle,
+                    title: s.emptyTitle,
+                    subtitle: s.emptySubtitle,
                     palette: p,
                     padding: const EdgeInsets.all(24),
                   )
@@ -148,6 +157,7 @@ class _LogcatTabState extends ConsumerState<LogcatTab> {
                     state: state,
                     groupEnabled: groupEnabled,
                     palette: p,
+                    strings: s,
                     scrollController: _scrollController,
                     onToggleEntry: notifier.toggleEntry,
                     onToggleGroup: notifier.toggleGroup,
@@ -165,6 +175,7 @@ class _LogcatList extends StatelessWidget {
   final LogcatState state;
   final bool groupEnabled;
   final AppTracePalette palette;
+  final LogcatStrings strings;
   final ScrollController scrollController;
   final ValueChanged<int> onToggleEntry;
   final ValueChanged<String> onToggleGroup;
@@ -175,6 +186,7 @@ class _LogcatList extends StatelessWidget {
     required this.state,
     required this.groupEnabled,
     required this.palette,
+    required this.strings,
     required this.scrollController,
     required this.onToggleEntry,
     required this.onToggleGroup,
@@ -204,6 +216,7 @@ class _LogcatList extends StatelessWidget {
                 expanded: state.expandedGroups.contains(group.key),
                 expandedEntryId: state.expandedEntryId,
                 palette: palette,
+                strings: strings,
                 onToggleGroup: () => onToggleGroup(group.key),
                 onToggleEntry: onToggleEntry,
                 onCopy: onCopy,
@@ -231,6 +244,7 @@ class _LogcatList extends StatelessWidget {
       entry: entry,
       expanded: entry.id == state.expandedEntryId,
       palette: palette,
+      strings: strings,
       onToggleExpand: () => onToggleEntry(entry.id),
       onCopy: () => onCopy(entry),
     );
