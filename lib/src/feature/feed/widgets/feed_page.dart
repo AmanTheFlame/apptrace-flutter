@@ -18,6 +18,7 @@ class FeedPage extends StatelessWidget {
   final bool isLoading;
   final bool isSearching;
   final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry groupPadding;
 
   const FeedPage({
     super.key,
@@ -31,6 +32,7 @@ class FeedPage extends StatelessWidget {
     required this.isLoading,
     required this.isSearching,
     required this.padding,
+    this.groupPadding = EdgeInsets.zero,
   });
 
   @override
@@ -54,13 +56,16 @@ class FeedPage extends StatelessWidget {
       itemBuilder: (context, index) {
         final group = groups[index];
         if (!group.isGrouped) return rowBuilder(group.items.first);
-        return FeedGroupCard(
-          group: group,
-          palette: palette,
-          expanded: expandedGroupKeys.contains(group.key),
-          onToggle: () => onToggleGroup(group.key),
-          child: Column(
-            children: [for (final item in group.items) rowBuilder(item)],
+        return Padding(
+          padding: groupPadding,
+          child: FeedGroupCard(
+            group: group,
+            palette: palette,
+            expanded: expandedGroupKeys.contains(group.key),
+            onToggle: () => onToggleGroup(group.key),
+            child: Column(
+              children: [for (final item in group.items) rowBuilder(item)],
+            ),
           ),
         );
       },

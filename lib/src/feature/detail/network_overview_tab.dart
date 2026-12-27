@@ -4,11 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 import 'package:apptrace_flutter/src/data/apptrace_data.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
-import 'package:apptrace_flutter/src/feature/detail/detail_info_row.dart';
-import 'package:apptrace_flutter/src/feature/detail/detail_section_card.dart';
+import 'package:apptrace_flutter/src/feature/detail/detail_definition_row.dart';
+import 'package:apptrace_flutter/src/feature/detail/detail_panel.dart';
 import 'package:apptrace_flutter/src/feature/detail/detail_strings.dart';
 
-/// Overview tab: latency, connection, security, and size sections.
+/// Overview tab: one definition panel with request, connection, TLS, timing,
+/// and size details.
 class NetworkOverviewTab extends ConsumerWidget {
   final NetworkLog log;
   final AppTracePalette palette;
@@ -29,90 +30,92 @@ class NetworkOverviewTab extends ConsumerWidget {
     final na = s.notAvailable;
 
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppTraceTokens.gutterMd),
       children: [
-        DetailSectionCard(
-          title: s.latency,
+        DetailPanel(
           palette: p,
-          children: [
-            DetailInfoRow(
-              label: s.duration,
-              value: AppTraceFormat.duration(log.durationMs),
-              palette: p,
-            ),
-            DetailInfoRow(
-              label: s.requestTime,
-              value: AppTraceFormat.time(log.requestTime),
-              palette: p,
-            ),
-            DetailInfoRow(
-              label: s.responseTime,
-              value: responseTime == null
-                  ? na
-                  : AppTraceFormat.time(responseTime),
-              palette: p,
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        DetailSectionCard(
-          title: s.connectionDetails,
-          palette: p,
-          children: [
-            DetailInfoRow(
-              label: s.statusCode,
-              value: log.statusCode?.toString() ?? na,
-              palette: p,
-            ),
-            DetailInfoRow(
-              label: s.protocol,
-              value: log.protocol ?? na,
-              palette: p,
-            ),
-            if (log.error != null)
-              DetailInfoRow(label: s.badgeError, value: log.error!, palette: p),
-          ],
-        ),
-        if (hasTls) ...[
-          const SizedBox(height: 12),
-          DetailSectionCard(
-            title: s.securityTls,
-            palette: p,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              DetailInfoRow(
-                label: s.tlsVersion,
-                value: log.tlsVersion ?? na,
+              DetailDefinitionRow(
+                label: s.urlLabel,
+                value: log.url,
+                palette: p,
+                mono: true,
+              ),
+              DetailDefinitionRow(
+                label: s.methodLabel,
+                value: log.method,
                 palette: p,
               ),
-              DetailInfoRow(
-                label: s.cipherSuite,
-                value: log.cipherSuite ?? na,
+              DetailDefinitionRow(
+                label: s.protocol,
+                value: log.protocol ?? na,
+                palette: p,
+              ),
+              DetailDefinitionRow(
+                label: s.statusCode,
+                value: log.statusCode?.toString() ?? na,
+                palette: p,
+              ),
+              if (log.error != null)
+                DetailDefinitionRow(
+                  label: s.badgeError,
+                  value: log.error!,
+                  palette: p,
+                ),
+              DetailDefinitionRow(
+                label: s.ssl,
+                value: hasTls ? s.yes : s.no,
+                palette: p,
+              ),
+              if (hasTls) ...[
+                DetailDefinitionRow(
+                  label: s.tlsVersion,
+                  value: log.tlsVersion ?? na,
+                  palette: p,
+                ),
+                DetailDefinitionRow(
+                  label: s.cipherSuite,
+                  value: log.cipherSuite ?? na,
+                  palette: p,
+                  mono: true,
+                ),
+              ],
+              DetailDefinitionRow(
+                label: s.requestTime,
+                value: AppTraceFormat.time(log.requestTime),
+                palette: p,
+              ),
+              DetailDefinitionRow(
+                label: s.responseTime,
+                value: responseTime == null
+                    ? na
+                    : AppTraceFormat.time(responseTime),
+                palette: p,
+              ),
+              DetailDefinitionRow(
+                label: s.duration,
+                value: AppTraceFormat.duration(log.durationMs),
+                palette: p,
+              ),
+              DetailDefinitionRow(
+                label: s.requestSize,
+                value: AppTraceFormat.bytes(log.requestSize),
+                palette: p,
+              ),
+              DetailDefinitionRow(
+                label: s.responseSize,
+                value: AppTraceFormat.bytes(log.responseSize),
+                palette: p,
+              ),
+              DetailDefinitionRow(
+                label: s.totalSize,
+                value: AppTraceFormat.bytes(totalSize),
                 palette: p,
               ),
             ],
           ),
-        ],
-        const SizedBox(height: 12),
-        DetailSectionCard(
-          title: s.timingAndSize,
-          palette: p,
-          children: [
-            DetailInfoRow(
-              label: s.requestSize,
-              value: AppTraceFormat.bytes(log.requestSize),
-              palette: p,
-            ),
-            DetailInfoRow(
-              label: s.responseSize,
-              value: AppTraceFormat.bytes(log.responseSize),
-              palette: p,
-            ),
-            DetailInfoRow(
-              label: s.totalSize,
-              value: AppTraceFormat.bytes(totalSize),
-              palette: p,
-            ),
-          ],
         ),
       ],
     );

@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'mock_conflict_flow.dart';
+import 'mock_editor_header.dart';
+import 'mock_editor_tab_strip.dart';
 import 'mock_rule_body_tab.dart';
 import 'mock_rule_editor_notifier.dart';
 import 'mock_rule_headers_tab.dart';
@@ -117,43 +119,42 @@ class _MockRuleEditorScreenState extends ConsumerState<MockRuleEditorScreen> {
         ? '${s.editorTitleCreate} • ${draft.method}'
         : '${s.editorTitleEdit} • ${draft.method} ${existing.pathPattern}';
 
-    return CommonScaffold(
-      palette: p,
-      title: title,
-      onBack: () => Navigator.of(context).pop(),
-      actions: [
-        IconButton(
-          onPressed: _deleteOrDiscard,
-          icon: Icon(Icons.delete_outline, color: p.onSurfaceVariant),
+    return Scaffold(
+      backgroundColor: p.background,
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            MockEditorHeader(
+              title: title,
+              palette: p,
+              canSave: draft.isValid,
+              backTooltip: s.backTooltip,
+              saveTooltip: existing == null ? s.saveRule : s.updateRule,
+              deleteTooltip: s.deleteTooltip,
+              onBack: () => Navigator.of(context).pop(),
+              onSave: _save,
+              onDelete: _deleteOrDiscard,
+            ),
+            MockEditorTabStrip(
+              labels: [s.ruleTab, s.headersTab, s.bodyTab],
+              selectedIndex: _tabIndex,
+              palette: p,
+              onSelected: _selectTab,
+            ),
+            Expanded(
+              child: PageView(
+                controller: _pageController,
+                onPageChanged: (index) => setState(() => _tabIndex = index),
+                children: [
+                  MockRuleRuleTab(palette: p, seed: _seed),
+                  MockRuleHeadersTab(palette: p, seed: _seed),
+                  MockRuleBodyTab(palette: p, seed: _seed),
+                ],
+              ),
+            ),
+          ],
         ),
-      ],
-      headerBottomContent: CommonTabBar(
-        tabs: [
-          CommonTabItem(label: s.ruleTab),
-          CommonTabItem(label: s.headersTab),
-          CommonTabItem(label: s.bodyTab),
-        ],
-        selectedIndex: _tabIndex,
-        palette: p,
-        onTabSelected: _selectTab,
-      ),
-      bottomBar: Padding(
-        padding: const EdgeInsets.all(16),
-        child: CommonButton(
-          label: existing == null ? s.saveRule : s.updateRule,
-          palette: p,
-          enabled: draft.isValid,
-          onClick: _save,
-        ),
-      ),
-      child: PageView(
-        controller: _pageController,
-        onPageChanged: (index) => setState(() => _tabIndex = index),
-        children: [
-          MockRuleRuleTab(palette: p, seed: _seed),
-          MockRuleHeadersTab(palette: p, seed: _seed),
-          MockRuleBodyTab(palette: p, seed: _seed),
-        ],
       ),
     );
   }

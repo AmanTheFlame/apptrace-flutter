@@ -42,22 +42,31 @@ String networkBadge(NetworkLog log, FeedStrings strings) =>
 /// Tone for crash, ANR, and event rows.
 AppTraceTone eventTone(TraceEvent event) => switch (event.type) {
   TraceEventType.crash => AppTraceTone.error,
-  TraceEventType.anr => AppTraceTone.warning,
+  TraceEventType.anr => AppTraceTone.error,
   TraceEventType.event => AppTraceTone.info,
 };
 
-/// Row fill: selected tint, seen surface, or unseen container (Android `FeedCardBackground`).
-Color feedRowBackground(
-  AppTracePalette palette, {
-  required bool isSelected,
-  required bool isSeen,
-}) {
+/// Row fill: selected tint, otherwise the page surface (compact mockup rows).
+Color feedRowBackground(AppTracePalette palette, {required bool isSelected}) {
   if (isSelected) {
     return palette.primary.withValues(alpha: palette.isDark ? 0.22 : 0.10);
   }
-  if (isSeen) return palette.surface;
-  return palette.surfaceContainerLow.withValues(alpha: 0.55);
+  return palette.surface;
 }
+
+/// Divider between feed rows (`divide-outline-variant/60`).
+Color feedRowDividerColor(AppTracePalette palette) =>
+    palette.outlineVariant.withValues(alpha: 0.6);
+
+/// Compact status/badge text: 14px title with tabular figures.
+TextStyle feedCompactBadgeStyle(Color color) =>
+    AppTraceTokens.titleMd(color)
+        .copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+
+/// Compact meta line: 12px body text with tabular figures.
+TextStyle feedCompactMetaStyle(Color color) =>
+    AppTraceTokens.bodySm(color)
+        .copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 
 /// Event badge clipped to five characters, as in Android `EventFeedCard`.
 String eventBadge(TraceEvent event) {

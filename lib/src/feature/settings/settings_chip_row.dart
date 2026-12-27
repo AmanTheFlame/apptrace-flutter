@@ -41,13 +41,15 @@ class SettingsChipRow<T> extends StatelessWidget {
       children: [
         for (final row in rows)
           Padding(
-            padding: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.only(bottom: AppTraceTokens.gutterXs),
             child: Row(
               children: [
                 for (final option in row)
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppTraceTokens.gutterXs / 2,
+                      ),
                       child: SettingsChip(
                         palette: palette,
                         label: option.label,

@@ -5,6 +5,10 @@ import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 class SettingsStrings {
   final AppTraceLanguage language;
 
+  final String appearanceSection;
+  final String themeTitle;
+  final String languageTitle;
+  final String compactDensityTitle;
   final String themeSubtitle;
   final String languageSubtitle;
   final String compactDensitySubtitle;
@@ -14,6 +18,8 @@ class SettingsStrings {
   final String notificationsSubtitle;
   final String permissionAllowed;
   final String permissionOff;
+  final String persistentNotificationTitle;
+  final String vibrationTitle;
   final String bubbleTitle;
   final String bubbleSubtitle;
   final String bubbleNeedsPermissions;
@@ -31,10 +37,12 @@ class SettingsStrings {
   final String bubbleLarge;
 
   final String securitySection;
+  final String biometricTitle;
   final String biometricSubtitle;
   final String unlockGracePeriod;
   final String unlockGraceSubtitle;
 
+  final String capturePrivacySection;
   final String anrThresholdTitle;
   final String anrThresholdSubtitle;
   final String logRetentionTitle;
@@ -80,6 +88,10 @@ class SettingsStrings {
 
   const SettingsStrings._({
     required this.language,
+    required this.appearanceSection,
+    required this.themeTitle,
+    required this.languageTitle,
+    required this.compactDensityTitle,
     required this.themeSubtitle,
     required this.languageSubtitle,
     required this.compactDensitySubtitle,
@@ -88,6 +100,8 @@ class SettingsStrings {
     required this.notificationsSubtitle,
     required this.permissionAllowed,
     required this.permissionOff,
+    required this.persistentNotificationTitle,
+    required this.vibrationTitle,
     required this.bubbleTitle,
     required this.bubbleSubtitle,
     required this.bubbleNeedsPermissions,
@@ -103,9 +117,11 @@ class SettingsStrings {
     required this.bubbleMedium,
     required this.bubbleLarge,
     required this.securitySection,
+    required this.biometricTitle,
     required this.biometricSubtitle,
     required this.unlockGracePeriod,
     required this.unlockGraceSubtitle,
+    required this.capturePrivacySection,
     required this.anrThresholdTitle,
     required this.anrThresholdSubtitle,
     required this.logRetentionTitle,
@@ -149,15 +165,21 @@ class SettingsStrings {
 
   static const SettingsStrings english = SettingsStrings._(
     language: AppTraceLanguage.english,
+    appearanceSection: 'Appearance',
+    themeTitle: 'Theme',
+    languageTitle: 'Language',
+    compactDensityTitle: 'Compact Feed Density',
     themeSubtitle: 'Switch light or dark inspector UI',
     languageSubtitle: 'Display language for AppTrace UI',
     compactDensitySubtitle: 'Condense rows to 1-line path + metrics',
-    permissionsSection: 'Permissions',
-    notificationsTitle: 'Notifications',
+    permissionsSection: 'Permissions & Overlay',
+    notificationsTitle: 'Recording Notification',
     notificationsSubtitle: 'POST_NOTIFICATIONS • Live shade summary',
-    permissionAllowed: 'ALLOWED',
+    permissionAllowed: 'GRANTED',
     permissionOff: 'OFF',
-    bubbleTitle: 'Floating Bubble',
+    persistentNotificationTitle: 'Persistent Notification',
+    vibrationTitle: 'Vibrate on Crash / ANR',
+    bubbleTitle: 'Floating Launcher Bubble',
     bubbleSubtitle: 'Display over other apps (SYSTEM_ALERT_WINDOW)',
     bubbleNeedsPermissions: 'NEEDS PERMISSIONS',
     bubbleNeedsNotification: 'NEEDS NOTIFICATION',
@@ -174,15 +196,17 @@ class SettingsStrings {
     bubbleMedium: 'Medium',
     bubbleLarge: 'Large',
     securitySection: 'Security & Biometrics',
+    biometricTitle: 'Fingerprint & Face Lock',
     biometricSubtitle: 'Require BiometricPrompt to open AppTrace',
-    unlockGracePeriod: 'Unlock Grace Period',
+    unlockGracePeriod: 'Re-lock Time Delay',
     unlockGraceSubtitle: 'Grace period after leaving AppTrace',
+    capturePrivacySection: 'Capture & Privacy',
     anrThresholdTitle: 'ANR Watchdog Threshold',
     anrThresholdSubtitle: 'Capture main thread stalls longer than',
     logRetentionTitle: 'Log Retention',
     logRetentionSubtitle:
         'Keep cached logs & crashes across restarts, auto-clear after',
-    redactHeadersTitle: 'Redact Sensitive Headers',
+    redactHeadersTitle: 'Redacted Headers',
     confirmClearTitle: 'Skip clear feed confirmation',
     confirmClearSubtitle: 'Clear feed immediately without confirmation',
     groupingSection: 'Grouping',
@@ -200,8 +224,7 @@ class SettingsStrings {
     groupMockSubtitle:
         'Combine mock rules for the same endpoint path (on by default)',
     groupLifecycleTitle: 'Lifecycle Screens',
-    groupLifecycleSubtitle:
-        'Combine transitions for the same Activity, Fragment, or Compose screen',
+    groupLifecycleSubtitle: 'Combine transitions for the same Activity, Fragment, or Compose screen',
     groupRecompositionTitle: 'Compose Recompositions',
     groupRecompositionSubtitle:
         'Combine composables under the same screen or file',
@@ -211,8 +234,7 @@ class SettingsStrings {
     groupLogcatSubtitle:
         'Combine log entries with the same tag into expandable cards',
     networkSection: 'Network Simulation',
-    networkSubtitle:
-        'Throttle latency or simulate offline / 500 errors on every OkHttp call',
+    networkSubtitle: 'Throttle latency or simulate offline / 500 errors on every OkHttp call',
     networkOff: 'Off',
     networkFast4g: '4G',
     networkSlow3g: 'Slow 3G',
@@ -227,15 +249,21 @@ class SettingsStrings {
 
   static const SettingsStrings bangla = SettingsStrings._(
     language: AppTraceLanguage.bangla,
+    appearanceSection: 'অ্যাপিয়ারেন্স',
+    themeTitle: 'থিম',
+    languageTitle: 'ভাষা',
+    compactDensityTitle: 'কমপ্যাক্ট ফিড',
     themeSubtitle: 'ইনস্পেক্টর UI-এর হালকা বা গাঢ় থিম বেছে নিন',
     languageSubtitle: 'AppTrace UI-এর প্রদর্শন ভাষা',
     compactDensitySubtitle: 'সারিগুলো এক লাইনের পাথ ও মেট্রিকে সংক্ষিপ্ত করুন',
-    permissionsSection: 'পারমিশন',
-    notificationsTitle: 'নোটিফিকেশন',
+    permissionsSection: 'পারমিশন ও ওভারলে',
+    notificationsTitle: 'রেকর্ডিং নোটিফিকেশন',
     notificationsSubtitle: 'POST_NOTIFICATIONS • লাইভ শেড সারাংশ',
     permissionAllowed: 'অনুমোদিত',
     permissionOff: 'বন্ধ',
-    bubbleTitle: 'ফ্লোটিং বাবল',
+    persistentNotificationTitle: 'স্থায়ী নোটিফিকেশন',
+    vibrationTitle: 'ক্র্যাশ / ANR-এ ভাইব্রেশন',
+    bubbleTitle: 'ফ্লোটিং লঞ্চার বাবল',
     bubbleSubtitle: 'অন্য অ্যাপের ওপর প্রদর্শন (SYSTEM_ALERT_WINDOW)',
     bubbleNeedsPermissions: 'পারমিশন প্রয়োজন',
     bubbleNeedsNotification: 'নোটিফিকেশন পারমিশন প্রয়োজন',
@@ -252,14 +280,16 @@ class SettingsStrings {
     bubbleMedium: 'মাঝারি',
     bubbleLarge: 'বড়',
     securitySection: 'নিরাপত্তা ও বায়োমেট্রিক্স',
+    biometricTitle: 'বায়োমেট্রিক লক',
     biometricSubtitle: 'AppTrace খুলতে BiometricPrompt প্রয়োজন',
-    unlockGracePeriod: 'আনলক গ্রেস পিরিয়ড',
+    unlockGracePeriod: 'পুনরায় লক হওয়ার বিলম্ব',
     unlockGraceSubtitle: 'AppTrace ছাড়ার পর গ্রেস পিরিয়ড',
+    capturePrivacySection: 'ক্যাপচার ও প্রাইভেসি',
     anrThresholdTitle: 'ANR ওয়াচডগ থ্রেশহোল্ড',
-    anrThresholdSubtitle: 'এর চেয়ে বেশি সময় ধরে থামা মেইন থ্রেড ক্যাপচার করুন',
+    anrThresholdSubtitle:
+        'এর চেয়ে বেশি সময় ধরে থামা মেইন থ্রেড ক্যাপচার করুন',
     logRetentionTitle: 'লগ সংরক্ষণ',
-    logRetentionSubtitle:
-        'রিস্টার্টের পরও ক্যাশ করা লগ ও ক্র্যাশ রাখুন, এরপর স্বয়ংক্রিয়ভাবে মুছুন',
+    logRetentionSubtitle: 'রিস্টার্টের পরও ক্যাশ করা লগ ও ক্র্যাশ রাখুন, এরপর স্বয়ংক্রিয়ভাবে মুছুন',
     redactHeadersTitle: 'সংবেদনশীল হেডার আড়াল করুন',
     confirmClearTitle: 'ফিড মোছার নিশ্চিতকরণ এড়িয়ে যান',
     confirmClearSubtitle: 'নিশ্চিতকরণ ছাড়াই সঙ্গে সঙ্গে ফিড মুছুন',
@@ -288,8 +318,7 @@ class SettingsStrings {
     groupLogcatTitle: 'লগক্যাট',
     groupLogcatSubtitle: 'একই ট্যাগের লগগুলো এক্সপ্যান্ডেবল কার্ডে দেখান',
     networkSection: 'নেটওয়ার্ক সিমুলেশন',
-    networkSubtitle:
-        'প্রতিটি OkHttp কলে ল্যাটেন্সি সীমিত করুন বা অফলাইন / 500 এরর সিমুলেট করুন',
+    networkSubtitle: 'প্রতিটি OkHttp কলে ল্যাটেন্সি সীমিত করুন বা অফলাইন / 500 এরর সিমুলেট করুন',
     networkOff: 'বন্ধ',
     networkFast4g: '4G',
     networkSlow3g: 'ধীর 3G',
@@ -307,32 +336,38 @@ class SettingsStrings {
   String groupingCount(int on, int total) =>
       _isBangla ? '$on/$total চালু' : '$on/$total on';
 
-  String redactMasking(String headers) =>
-      _isBangla ? 'আড়াল করা হচ্ছে: $headers' : 'Masking $headers';
-
-  String redactRaw(String headers) =>
-      _isBangla ? 'কাঁচা মান দেখানো হচ্ছে ($headers)' : 'Showing raw values ($headers)';
-
   String seconds(int n) => _isBangla ? '$nসে' : '${n}s';
 
   String minutes(int n) => _isBangla ? '$nমি' : '${n}m';
 
   String hours(int n) => _isBangla ? '$nঘ' : '${n}h';
 
+  String durationSeconds(int n) {
+    if (n < 60) return _isBangla ? '$nসে' : '$n s';
+    return durationMinutes(n ~/ 60);
+  }
+
+  String durationMinutes(int n) {
+    if (n >= 60 && n % 60 == 0) {
+      return _isBangla ? '${n ~/ 60}ঘ' : '${n ~/ 60} hr';
+    }
+    return _isBangla ? '$nমি' : '$n min';
+  }
+
   String networkModeLabel(NetworkSimulationMode mode) => switch (mode) {
-        NetworkSimulationMode.none => networkOff,
-        NetworkSimulationMode.fast4g => networkFast4g,
-        NetworkSimulationMode.slow3g => networkSlow3g,
-        NetworkSimulationMode.highLatency => networkHighLatency,
-        NetworkSimulationMode.server500 => networkServer500,
-        NetworkSimulationMode.offline => networkOffline,
-      };
+    NetworkSimulationMode.none => networkOff,
+    NetworkSimulationMode.fast4g => networkFast4g,
+    NetworkSimulationMode.slow3g => networkSlow3g,
+    NetworkSimulationMode.highLatency => networkHighLatency,
+    NetworkSimulationMode.server500 => networkServer500,
+    NetworkSimulationMode.offline => networkOffline,
+  };
 
   String bubbleSizeLabel(BubbleSize size) => switch (size) {
-        BubbleSize.small => bubbleSmall,
-        BubbleSize.medium => bubbleMedium,
-        BubbleSize.large => bubbleLarge,
-      };
+    BubbleSize.small => bubbleSmall,
+    BubbleSize.medium => bubbleMedium,
+    BubbleSize.large => bubbleLarge,
+  };
 
   /// Returns localized settings strings for [language].
   static SettingsStrings of(AppTraceLanguage language) {

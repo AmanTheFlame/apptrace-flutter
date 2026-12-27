@@ -66,6 +66,20 @@ class DetailStrings {
   final String eventLabel;
   final String sourceLabel;
   final String typeLabel;
+  final String typeAnr;
+  final String typeCrash;
+  final String reasonLabel;
+  final String screenLabel;
+  final String messageLabel;
+  final String threadLabel;
+  final String blockedForLabel;
+  final String topBlockingFrame;
+  final String threadsTab;
+  final String copyStackTrace;
+  final String shareCrashReport;
+  final String stackTraceCopied;
+  final String noThreadSnapshot;
+  final String noThreadSnapshotHint;
 
   // Replay & edit sheet
   final String replayEditTitle;
@@ -79,6 +93,17 @@ class DetailStrings {
   final String restoreOriginalLargeBody;
   final String sending;
   final String sendReplay;
+
+  // Redesigned request, response, and overview tabs
+  final String ssl;
+  final String yes;
+  final String no;
+  final String longPressToCopy;
+  final String copiedToClipboardToast;
+  final String showFull;
+  final String showLess;
+  final String tapToExpand;
+  final String copyJson;
 
   const DetailStrings._({
     required this.language,
@@ -131,6 +156,20 @@ class DetailStrings {
     required this.eventLabel,
     required this.sourceLabel,
     required this.typeLabel,
+    required this.typeAnr,
+    required this.typeCrash,
+    required this.reasonLabel,
+    required this.screenLabel,
+    required this.messageLabel,
+    required this.threadLabel,
+    required this.blockedForLabel,
+    required this.topBlockingFrame,
+    required this.threadsTab,
+    required this.copyStackTrace,
+    required this.shareCrashReport,
+    required this.stackTraceCopied,
+    required this.noThreadSnapshot,
+    required this.noThreadSnapshotHint,
     required this.replayEditTitle,
     required this.pending,
     required this.methodLabel,
@@ -142,6 +181,15 @@ class DetailStrings {
     required this.restoreOriginalLargeBody,
     required this.sending,
     required this.sendReplay,
+    required this.ssl,
+    required this.yes,
+    required this.no,
+    required this.longPressToCopy,
+    required this.copiedToClipboardToast,
+    required this.showFull,
+    required this.showLess,
+    required this.tapToExpand,
+    required this.copyJson,
   });
 
   static const english = DetailStrings._(
@@ -196,6 +244,20 @@ class DetailStrings {
     eventLabel: 'Event',
     sourceLabel: 'Source',
     typeLabel: 'Type',
+    typeAnr: 'ANR (Application Not Responding)',
+    typeCrash: 'Crash',
+    reasonLabel: 'Reason',
+    screenLabel: 'Screen',
+    messageLabel: 'Message',
+    threadLabel: 'Thread',
+    blockedForLabel: 'Blocked For',
+    topBlockingFrame: 'Top Blocking Frame',
+    threadsTab: 'Threads',
+    copyStackTrace: 'Copy stack trace',
+    shareCrashReport: 'Share crash report',
+    stackTraceCopied: 'Stack trace copied',
+    noThreadSnapshot: 'No thread snapshot available',
+    noThreadSnapshotHint: 'Thread snapshots are not captured for this event.',
     replayEditTitle: 'Replay & Edit Request',
     pending: 'Pending',
     methodLabel: 'Method',
@@ -207,6 +269,15 @@ class DetailStrings {
     restoreOriginalLargeBody: 'Restore original large body',
     sending: 'Sending...',
     sendReplay: 'Send Replay',
+    ssl: 'SSL',
+    yes: 'Yes',
+    no: 'No',
+    longPressToCopy: 'Long-press any row to copy',
+    copiedToClipboardToast: 'Copied to clipboard',
+    showFull: 'Show full',
+    showLess: 'Collapse',
+    tapToExpand: 'Tap to expand',
+    copyJson: 'Copy JSON',
   );
 
   static const bangla = DetailStrings._(
@@ -261,6 +332,20 @@ class DetailStrings {
     eventLabel: 'ইভেন্ট',
     sourceLabel: 'সোর্স',
     typeLabel: 'টাইপ',
+    typeAnr: 'ANR (অ্যাপ্লিকেশন সাড়া দিচ্ছে না)',
+    typeCrash: 'ক্র্যাশ',
+    reasonLabel: 'কারণ',
+    screenLabel: 'স্ক্রিন',
+    messageLabel: 'বার্তা',
+    threadLabel: 'থ্রেড',
+    blockedForLabel: 'ব্লক সময়',
+    topBlockingFrame: 'প্রধান ব্লকিং ফ্রেম',
+    threadsTab: 'থ্রেডস',
+    copyStackTrace: 'স্ট্যাক ট্রেস কপি করুন',
+    shareCrashReport: 'ক্র্যাশ রিপোর্ট শেয়ার করুন',
+    stackTraceCopied: 'স্ট্যাক ট্রেস কপি হয়েছে',
+    noThreadSnapshot: 'কোনো থ্রেড স্ন্যাপশট নেই',
+    noThreadSnapshotHint: 'এই ইভেন্টের জন্য থ্রেড স্ন্যাপশট ধরা হয়নি।',
     replayEditTitle: 'রিপ্লে ও এডিট রিকোয়েস্ট',
     pending: 'অপেক্ষমাণ',
     methodLabel: 'মেথড',
@@ -273,6 +358,15 @@ class DetailStrings {
     restoreOriginalLargeBody: 'মূল বড় বডি ফিরিয়ে আনুন',
     sending: 'পাঠানো হচ্ছে...',
     sendReplay: 'রিপ্লে পাঠান',
+    ssl: 'SSL',
+    yes: 'হ্যাঁ',
+    no: 'না',
+    longPressToCopy: 'যেকোনো সারিতে দীর্ঘক্ষণ চাপ দিয়ে কপি করুন',
+    copiedToClipboardToast: 'ক্লিপবোর্ডে কপি হয়েছে',
+    showFull: 'পুরোটা দেখুন',
+    showLess: 'ছোট করুন',
+    tapToExpand: 'বিস্তারিত দেখতে ট্যাপ করুন',
+    copyJson: 'JSON কপি',
   );
 
   /// Returns localized strings for [language].
@@ -303,4 +397,13 @@ class DetailStrings {
   String largeBodyAttached(String size) => _isBangla
       ? 'বড় রিকোয়েস্ট বডি ($size) যুক্ত'
       : 'Large request body ($size) attached';
+
+  String countLabel(String label, int count) => '$label ($count)';
+
+  String bodyWithSize(String label, String size) => '$label • $size JSON';
+
+  String charCount(int count) => _isBangla ? '$count অক্ষর' : '$count chars';
+
+  String objectsSummary(String size, int count) =>
+      _isBangla ? '$size • $count অবজেক্ট' : '$size • $count objects';
 }

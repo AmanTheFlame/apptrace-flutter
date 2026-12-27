@@ -4,10 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 import 'package:apptrace_flutter/src/data/apptrace_data.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
-import 'package:apptrace_flutter/src/feature/detail/detail_info_row.dart';
-import 'package:apptrace_flutter/src/feature/detail/detail_section_card.dart';
 import 'package:apptrace_flutter/src/feature/detail/detail_strings.dart';
+import 'package:apptrace_flutter/src/feature/detail/event_summary_row.dart';
+import 'package:apptrace_flutter/src/feature/detail/event_mono_block.dart';
 import 'package:apptrace_flutter/src/feature/detail/logic/event_properties_parser.dart';
+import 'package:apptrace_flutter/src/feature/detail/logic/event_stack_frames.dart';
 
 /// Summary tab for crash, ANR, and custom event traces.
 class EventSummaryTab extends ConsumerWidget {
@@ -20,59 +21,163 @@ class EventSummaryTab extends ConsumerWidget {
     required this.palette,
   });
 
+  bool get _isCrashOrAnr =>
+      event.type == TraceEventType.crash || event.type == TraceEventType.anr;
+
+  String _typeLabel(DetailStrings s) => switch (event.type) {
+    TraceEventType.anr => s.typeAnr,
+    TraceEventType.crash => s.typeCrash,
+    TraceEventType.event => s.eventLabel,
+  };
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = DetailStrings.of(ref.watch(appTraceSettingsProvider).language);
     final p = palette;
     final properties = parseEventProperties(event.formattedDetails);
+    final frames = topAppStackFrames(event.stackTrace);
     final blocked = event.blockedMs;
+    final timestamp = AppTraceFormat.time(event.timestamp);
+    final typeColor = _isCrashOrAnr ? p.error : p.onSurface;
+    final detailText = AppTraceTokens.bodyMd(p.onSurfaceVariant);
 
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: [
-        DetailSectionCard(
-          title: s.tabSummary,
-          palette: p,
-          children: [
-            DetailInfoRow(
-              label: s.typeLabel,
-              value: event.type.name,
-              palette: p,
-            ),
-            DetailInfoRow(
-              label: s.timestamp,
-              value: AppTraceFormat.time(event.timestamp),
-              palette: p,
-            ),
-            if (event.subtitle.isNotEmpty)
-              DetailInfoRow(
-                label: s.sourceLabel,
-                value: event.subtitle,
-                palette: p,
-              ),
-            if (event.meta.isNotEmpty)
-              DetailInfoRow(label: s.eventLabel, value: event.meta, palette: p),
-            if (blocked != null)
-              DetailInfoRow(label: s.blockedMs(blocked), value: '', palette: p),
-          ],
-        ),
-        const SizedBox(height: 12),
-        if (properties.isEmpty)
-          CommonEmptyState(
-            icon: Icons.list_alt,
-            title: s.tabProperties,
-            palette: p,
-          )
-        else
-          DetailSectionCard(
-            title: s.tabProperties,
-            palette: p,
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(AppTraceTokens.gutterLg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final (key, value) in properties)
-                DetailInfoRow(label: key, value: value, palette: p),
+              EventSummaryRow(
+                label: s.typeLabel,
+                value: _typeLabel(s),
+                palette: p,
+                valueStyle: AppTraceTokens.titleMd(typeColor),
+              ),
+              const SizedBox(height: AppTraceTokens.gutterSm),
+              EventSummaryRow(
+                label: _isCrashOrAnr ? s.reasonLabel : s.eventLabel,
+                value: event.title,
+                palette: p,
+                valueStyle: detailText,
+              ),
+              if (event.subtitle.isNotEmpty) ...[
+                const SizedBox(height: AppTraceTokens.gutterSm),
+                EventSummaryRow(
+                  label: _isCrashOrAnr ? s.screenLabel : s.messageLabel,
+                  value: event.subtitle,
+                  palette: p,
+                  valueStyle: AppTraceTokens.monoSm(p.onSurfaceVariant),
+                ),
+              ],
+              if (event.meta.isNotEmpty) ...[
+                const SizedBox(height: AppTraceTokens.gutterSm),
+                EventSummaryRow(
+                  label: _isCrashOrAnr ? s.threadLabel : s.sourceLabel,
+                  value: event.meta,
+                  palette: p,
+                  valueStyle: detailText,
+                ),
+              ],
+              if (blocked != null) ...[
+                const SizedBox(height: AppTraceTokens.gutterSm),
+                EventSummaryRow(
+                  label: s.blockedForLabel,
+                  value: '${_groupDigits(blocked)} ms',
+                  palette: p,
+                  valueStyle: detailText,
+                  topPadding: AppTraceTokens.gutterSm,
+                ),
+              ],
+              const SizedBox(height: AppTraceTokens.gutterSm),
+              EventSummaryRow(
+                label: s.timestamp,
+                value: timestamp,
+                palette: p,
+                valueStyle: detailText,
+              ),
             ],
           ),
-      ],
+          if (properties.isNotEmpty)
+            _SummarySection(
+              title: s.tabProperties,
+              palette: p,
+              children: [
+                for (final (key, value) in properties)
+                  EventSummaryRow(
+                    label: key,
+                    value: value,
+                    palette: p,
+                    valueStyle: AppTraceTokens.monoSm(p.onSurfaceVariant),
+                  ),
+              ],
+            )
+          else if (frames.isNotEmpty)
+            _SummarySection(
+              title: s.topBlockingFrame,
+              palette: p,
+              children: [
+                EventMonoBlock(
+                  text: frames.join('\n'),
+                  color: p.error,
+                ),
+              ],
+            )
+          else
+            CommonEmptyState(
+              icon: Icons.list_alt,
+              title: s.tabProperties,
+              palette: p,
+            ),
+        ],
+      ),
     );
   }
 }
+
+/// Divider-topped block used for the summary's secondary sections.
+class _SummarySection extends StatelessWidget {
+  final String title;
+  final AppTracePalette palette;
+  final List<Widget> children;
+
+  const _SummarySection({
+    required this.title,
+    required this.palette,
+    required this.children,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(top: AppTraceTokens.gutterLg),
+      padding: const EdgeInsets.only(top: AppTraceTokens.gutterMd),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: palette.outlineVariant)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: AppTraceTokens.titleMd(palette.onSurface),
+          ),
+          const SizedBox(height: AppTraceTokens.gutterXs),
+          ...children,
+        ],
+      ),
+    );
+  }
+}
+
+String _groupDigits(int value) {
+  final digits = value.abs().toString();
+  final buffer = StringBuffer(value < 0 ? '-' : '');
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(',');
+    buffer.write(digits[i]);
+  }
+  return buffer.toString();
+}
+

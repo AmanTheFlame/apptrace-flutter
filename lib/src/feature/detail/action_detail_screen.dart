@@ -7,8 +7,10 @@ import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 import 'package:apptrace_flutter/src/data/apptrace_data.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 import 'package:apptrace_flutter/src/feature/detail/detail_strings.dart';
+import 'package:apptrace_flutter/src/feature/detail/event_detail_scaffold.dart';
 import 'package:apptrace_flutter/src/feature/detail/event_stack_tab.dart';
 import 'package:apptrace_flutter/src/feature/detail/event_summary_tab.dart';
+import 'package:apptrace_flutter/src/feature/detail/event_threads_tab.dart';
 import 'package:apptrace_flutter/src/feature/detail/logic/network_mock_logic.dart';
 import 'package:apptrace_flutter/src/feature/detail/logic/detail_json_helpers.dart';
 import 'package:apptrace_flutter/src/feature/detail/mvi/detail_tab_memory_notifier.dart';
@@ -22,6 +24,8 @@ import 'package:apptrace_flutter/src/feature/detail/network_response_tab.dart';
 import 'package:apptrace_flutter/src/feature/detail/network_search_bar.dart';
 
 enum _NetworkTab { overview, request, response, mock, replay }
+
+enum _EventTab { summary, stack, threads }
 
 /// Detail screen for a captured HTTP transaction or a crash, ANR, or custom event.
 ///
@@ -94,8 +98,19 @@ class _AppTraceActionDetailScreenState
         event.type == TraceEventType.anr;
   }
 
+  List<_EventTab> get _eventTabs {
+    final event = _event!;
+    final showThreads = event.type == TraceEventType.crash ||
+        event.type == TraceEventType.anr;
+    return [
+      _EventTab.summary,
+      if (_showEventStack) _EventTab.stack,
+      if (showThreads) _EventTab.threads,
+    ];
+  }
+
   int get _tabCount =>
-      _log != null ? _NetworkTab.values.length : (_showEventStack ? 2 : 1);
+      _log != null ? _NetworkTab.values.length : _eventTabs.length;
 
   @override
   void initState() {
@@ -201,26 +216,20 @@ class _AppTraceActionDetailScreenState
     final p = widget.palette;
     final s = DetailStrings.of(ref.watch(appTraceSettingsProvider).language);
     final log = _log;
-    final event = _event;
-    final headerTitle = log != null
-        ? '${log.method} ${log.path}'
-        : event!.title;
-    final headerSubtitle = log != null
-        ? '${log.host.isNotEmpty ? '${log.host} · ' : ''}${AppTraceFormat.time(log.requestTime)}'
-        : '${event!.subtitle.isNotEmpty ? '${event.subtitle} · ' : ''}${AppTraceFormat.time(event.timestamp)}';
+    if (log == null) {
+      return _buildEventScreen(_event!, p, s);
+    }
+    final headerTitle = '${log.method} ${log.path}';
+    final headerSubtitle =
+        '${log.host.isNotEmpty ? '${log.host} · ' : ''}${AppTraceFormat.time(log.requestTime)}';
 
-    final tabItems = log != null
-        ? _networkTabItems(log, s)
-        : [
-            CommonTabItem(label: s.tabSummary),
-            if (_showEventStack) CommonTabItem(label: s.tabStack),
-          ];
+    final tabItems = _networkTabItems(log, s);
 
-    final networkState = log != null ? ref.watch(networkDetailProvider) : null;
-    final showSearch = networkState?.showSearch ?? false;
-    final query = networkState?.searchQuery ?? '';
-    final activeMatch = networkState?.activeMatchIndex ?? 0;
-    final matchCount = log != null ? _countNetworkMatches(log, query) : 0;
+    final networkState = ref.watch(networkDetailProvider);
+    final showSearch = networkState.showSearch;
+    final query = networkState.searchQuery;
+    final activeMatch = networkState.activeMatchIndex;
+    final matchCount = _countNetworkMatches(log, query);
 
     return AppTraceEdgeToEdge(
       palette: p,
@@ -231,21 +240,19 @@ class _AppTraceActionDetailScreenState
         strings: widget.strings,
         onBack: () => Navigator.of(context).pop(),
         actions: [
-          if (log != null) ...[
-            AppTraceHeaderIconButton(
-              icon: Icons.search,
-              tooltip: s.searchHint,
-              palette: p,
-              active: showSearch,
-              onPressed: _toggleSearch,
-            ),
-            AppTraceHeaderIconButton(
-              icon: Icons.terminal,
-              tooltip: s.copyCurl,
-              palette: p,
-              onPressed: () => _copyCurl(log),
-            ),
-          ],
+          AppTraceHeaderIconButton(
+            icon: Icons.search,
+            tooltip: s.searchHint,
+            palette: p,
+            active: showSearch,
+            onPressed: _toggleSearch,
+          ),
+          AppTraceHeaderIconButton(
+            icon: Icons.terminal,
+            tooltip: s.copyCurl,
+            palette: p,
+            onPressed: () => _copyCurl(log),
+          ),
           AppTraceHeaderIconButton(
             icon: Icons.ios_share,
             tooltip: s.shareDetail,
@@ -256,7 +263,7 @@ class _AppTraceActionDetailScreenState
         headerBottomContent: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (log != null && showSearch)
+            if (showSearch)
               NetworkSearchBar(
                 controller: _searchController,
                 palette: p,
@@ -281,12 +288,54 @@ class _AppTraceActionDetailScreenState
             ),
           ],
         ),
-        child: log != null
-            ? _buildNetworkBody(log, query, networkState!.pendingMockDraft)
-            : _buildEventBody(event!),
+        child: _buildNetworkBody(log, query, networkState.pendingMockDraft),
       ),
     );
   }
+
+  Widget _buildEventScreen(TraceEvent event, AppTracePalette p, DetailStrings s) {
+    final tabs = _eventTabs;
+    final stackTrace = event.stackTrace;
+    final hasStack = (stackTrace ?? '').trim().isNotEmpty;
+    return AppTraceEdgeToEdge(
+      palette: p,
+      child: EventDetailScaffold(
+        palette: p,
+        title: event.title,
+        backTooltip: _s.actionBack,
+        onBack: () => Navigator.of(context).pop(),
+        copyTooltip: s.copyStackTrace,
+        onCopy: hasStack
+            ? () {
+                Clipboard.setData(ClipboardData(text: stackTrace!));
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    SnackBar(
+                      content: Text(s.stackTraceCopied),
+                      duration: const Duration(seconds: 2),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+              }
+            : null,
+        shareTooltip: s.shareCrashReport,
+        onShare: _openShareSheet,
+        tabLabels: [
+          for (final tab in tabs)
+            switch (tab) {
+              _EventTab.summary => s.tabSummary,
+              _EventTab.stack => s.tabStack,
+              _EventTab.threads => s.threadsTab,
+            },
+        ],
+        selectedIndex: _selectedIndex.clamp(0, tabs.length - 1),
+        onTabSelected: _selectTab,
+        child: _buildEventBody(event),
+      ),
+    );
+  }
+
 
   List<CommonTabItem> _networkTabItems(NetworkLog log, DetailStrings s) {
     final mockCount = mocksForEndpoint(log, _currentRules()).length;
@@ -329,9 +378,15 @@ class _AppTraceActionDetailScreenState
 
   Widget _buildEventBody(TraceEvent event) {
     final p = widget.palette;
-    if (_selectedIndex == 1 && _showEventStack) {
-      return EventStackTab(stackTrace: event.stackTrace, palette: p);
+    final tabs = _eventTabs;
+    final tab = tabs[_selectedIndex.clamp(0, tabs.length - 1)];
+    switch (tab) {
+      case _EventTab.summary:
+        return EventSummaryTab(event: event, palette: p);
+      case _EventTab.stack:
+        return EventStackTab(stackTrace: event.stackTrace, palette: p);
+      case _EventTab.threads:
+        return EventThreadsTab(palette: p);
     }
-    return EventSummaryTab(event: event, palette: p);
   }
 }

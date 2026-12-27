@@ -11,7 +11,6 @@ class DbStrings {
   final String sqliteBadge;
   final String localDatabaseTitle;
   final String preferenceStoreTitle;
-  final String refresh;
   final String noPreferencesTitle;
   final String noPreferencesSubtitle;
   final String noLocalTablesTitle;
@@ -39,7 +38,6 @@ class DbStrings {
     required this.sqliteBadge,
     required this.localDatabaseTitle,
     required this.preferenceStoreTitle,
-    required this.refresh,
     required this.noPreferencesTitle,
     required this.noPreferencesSubtitle,
     required this.noLocalTablesTitle,
@@ -61,19 +59,16 @@ class DbStrings {
 
   static const DbStrings english = DbStrings._(
     language: AppTraceLanguage.english,
-    localDbTab: 'Local DB',
-    preferenceTab: 'Preference',
-    prefsBadge: 'Prefs',
+    localDbTab: 'Local DB (Room)',
+    preferenceTab: 'Preferences',
+    prefsBadge: 'SharedPrefs',
     sqliteBadge: 'SQLite',
     localDatabaseTitle: 'Local Database',
     preferenceStoreTitle: 'SharedPreferences / DataStore',
-    refresh: 'Refresh',
     noPreferencesTitle: 'No preferences found',
-    noPreferencesSubtitle:
-        'No readable SharedPreferences, DataStore, or secure preference entries found yet.',
+    noPreferencesSubtitle: 'No readable SharedPreferences, DataStore, or secure preference entries found yet.',
     noLocalTablesTitle: 'No local DB tables registered yet.',
-    noLocalTablesSubtitle:
-        'No readable SQLite or Room tables found yet. Tap Refresh or call AppTrace.registerDbTable(…).',
+    noLocalTablesSubtitle: 'No readable SQLite or Room tables found yet. Tap Refresh or call AppTrace.registerDbTable(…).',
     searchKeysHint: 'Search keys or values...',
     filterRowsHint: 'Filter rows...',
     tapKeyHint: 'Tap any key to expand or copy value',
@@ -91,19 +86,16 @@ class DbStrings {
 
   static const DbStrings bangla = DbStrings._(
     language: AppTraceLanguage.bangla,
-    localDbTab: 'লোকাল DB',
+    localDbTab: 'লোকাল DB (Room)',
     preferenceTab: 'প্রেফারেন্স',
-    prefsBadge: 'প্রেফ',
+    prefsBadge: 'SharedPrefs',
     sqliteBadge: 'SQLite',
     localDatabaseTitle: 'লোকাল ডেটাবেস',
     preferenceStoreTitle: 'SharedPreferences / DataStore',
-    refresh: 'রিফ্রেশ',
     noPreferencesTitle: 'কোনো প্রেফারেন্স পাওয়া যায়নি',
-    noPreferencesSubtitle:
-        'এখনো কোনো পঠনযোগ্য SharedPreferences, DataStore বা সিকিউর প্রেফারেন্স এন্ট্রি পাওয়া যায়নি।',
+    noPreferencesSubtitle: 'এখনো কোনো পঠনযোগ্য SharedPreferences, DataStore বা সিকিউর প্রেফারেন্স এন্ট্রি পাওয়া যায়নি।',
     noLocalTablesTitle: 'এখনো কোনো লোকাল DB টেবিল নিবন্ধিত হয়নি।',
-    noLocalTablesSubtitle:
-        'এখনো কোনো পঠনযোগ্য SQLite বা Room টেবিল পাওয়া যায়নি। রিফ্রেশ-এ ট্যাপ করুন বা AppTrace.registerDbTable(…) কল করুন।',
+    noLocalTablesSubtitle: 'এখনো কোনো পঠনযোগ্য SQLite বা Room টেবিল পাওয়া যায়নি। রিফ্রেশ-এ ট্যাপ করুন বা AppTrace.registerDbTable(…) কল করুন।',
     searchKeysHint: 'কী বা মান খুঁজুন...',
     filterRowsHint: 'সারি ফিল্টার করুন...',
     tapKeyHint: 'মান দেখতে বা কপি করতে যেকোনো কী-তে ট্যাপ করুন',
@@ -121,9 +113,8 @@ class DbStrings {
 
   bool get _isBangla => language == AppTraceLanguage.bangla;
 
-  String tablesAndRows(int tables, int rows) => _isBangla
-      ? '$tables টেবিল • $rows সারি'
-      : '$tables tables • $rows rows';
+  String tablesAndRows(int tables, int rows) =>
+      _isBangla ? '$tables টেবিল • $rows সারি' : '$tables tables • $rows rows';
 
   String rowsCount(int rows) => _isBangla ? '$rows সারি' : '$rows rows';
 

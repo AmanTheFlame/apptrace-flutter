@@ -9,11 +9,13 @@ import 'package:apptrace_flutter/src/feature/devtools/apptrace_feature_devtools.
 
 import 'settings_bubble_notifier.dart';
 import 'settings_chip_row.dart';
+import 'settings_choice_block.dart';
 import 'settings_device_studio_row.dart';
 import 'settings_grouping_card.dart';
 import 'settings_permission_sheet.dart';
-import 'settings_section_header.dart';
-import 'settings_segment_pill.dart';
+import 'settings_row.dart';
+import 'settings_section.dart';
+import 'settings_segmented_control.dart';
 import 'settings_strings.dart';
 import 'settings_switch_row.dart';
 
@@ -140,215 +142,259 @@ class AppTraceSettingsTab extends ConsumerWidget {
       child: ListView(
         padding: padding ?? const EdgeInsets.only(bottom: 24),
         children: [
-          SettingsSectionHeader(palette: p, title: shared.themeTitle),
-          _OptionBlock(
+          SettingsSection(
             palette: p,
-            subtitle: s.themeSubtitle,
-            child: _SegmentRow<ThemeMode>(
-              palette: p,
-              options: _themeOptions(shared),
-              selected: settings.themeMode,
-              onSelected: (mode) => update((c) => c.copyWith(themeMode: mode)),
-            ),
-          ),
-          SettingsSectionHeader(palette: p, title: shared.languageTitle),
-          _OptionBlock(
-            palette: p,
-            subtitle: s.languageSubtitle,
-            child: _SegmentRow<AppTraceLanguage>(
-              palette: p,
-              options: [
-                for (final lang in AppTraceLanguage.values)
-                  SettingsChipOption(value: lang, label: lang.label),
-              ],
-              selected: settings.language,
-              onSelected: (lang) => update((c) => c.copyWith(language: lang)),
-            ),
-          ),
-          SettingsSwitchRow(
-            palette: p,
-            title: shared.compactDensityTitle,
-            subtitle: s.compactDensitySubtitle,
-            value: settings.compactDensity,
-            onChanged: (v) => update((c) => c.copyWith(compactDensity: v)),
+            title: s.appearanceSection,
+            showTopDivider: false,
+            children: [
+              SettingsRow(
+                palette: p,
+                title: s.themeTitle,
+                subtitle: s.themeSubtitle,
+                trailing: SettingsSegmentedControl<ThemeMode>(
+                  palette: p,
+                  options: _themeOptions(shared),
+                  selected: settings.themeMode,
+                  onSelected: (mode) =>
+                      update((c) => c.copyWith(themeMode: mode)),
+                ),
+              ),
+              SettingsRow(
+                palette: p,
+                title: s.languageTitle,
+                subtitle: s.languageSubtitle,
+                trailing: SettingsSegmentedControl<AppTraceLanguage>(
+                  palette: p,
+                  options: [
+                    for (final lang in AppTraceLanguage.values)
+                      SettingsChipOption(value: lang, label: lang.label),
+                  ],
+                  selected: settings.language,
+                  onSelected: (lang) =>
+                      update((c) => c.copyWith(language: lang)),
+                ),
+              ),
+              SettingsSwitchRow(
+                palette: p,
+                title: s.compactDensityTitle,
+                subtitle: s.compactDensitySubtitle,
+                value: settings.compactDensity,
+                onChanged: (v) => update((c) => c.copyWith(compactDensity: v)),
+              ),
+            ],
           ),
 
-          SettingsSectionHeader(
+          SettingsSection(
             palette: p,
             title: s.permissionsSection,
-          ),
-          SettingsSwitchRow(
-            palette: p,
-            title: s.notificationsTitle,
-            subtitle: s.notificationsSubtitle,
-            value: bubble.notifGranted,
-            statusLabel: notifStatus,
-            statusColor: bubble.notifGranted ? p.success : p.warning,
-            onChanged: (v) {
-              if (v && !bubble.notifGranted) {
-                bubbleController.openNotificationPermissionSheet();
-              }
-            },
-          ),
-          SettingsSwitchRow(
-            palette: p,
-            title: s.bubbleTitle,
-            subtitle: s.bubbleSubtitle,
-            value: settings.floatingBubbleEnabled,
-            statusLabel: bubbleStatus,
-            statusColor: bubbleStatusColor,
-            onChanged: (v) => bubbleController.toggleBubble(
-              enable: v,
-              hasNotifPermission: bubble.notifGranted,
-              hasOverlayPermission: bubble.overlayGranted,
-              updateSettings: update,
-            ),
-          ),
-          if (settings.floatingBubbleEnabled) ...[
-            _OptionBlock(
-              palette: p,
-              header: s.bubbleHeight,
-              subtitle: s.bubbleNote,
-              child: SettingsChipRow<BubbleSize>(
+            children: [
+              SettingsSwitchRow(
                 palette: p,
-                options: _bubbleSizeOptions(s),
-                selected: settings.bubbleSize,
-                onSelected: (size) =>
-                    update((c) => c.copyWith(bubbleSize: size)),
+                title: s.notificationsTitle,
+                subtitle: s.notificationsSubtitle,
+                value: bubble.notifGranted,
+                statusLabel: notifStatus,
+                statusColor: bubble.notifGranted ? p.success : p.warning,
+                onChanged: (v) {
+                  if (v && !bubble.notifGranted) {
+                    bubbleController.openNotificationPermissionSheet();
+                  }
+                },
               ),
-            ),
-            SettingsSwitchRow(
-              palette: p,
-              title: s.autoCloseBubble,
-              value: settings.autoCloseBubbleOnTaskRemoved,
-              onChanged: (v) =>
-                  update((c) => c.copyWith(autoCloseBubbleOnTaskRemoved: v)),
-            ),
-          ],
-          SettingsSwitchRow(
-            palette: p,
-            title: shared.persistentNotifTitle,
-            subtitle: s.persistentNotificationSubtitle,
-            value: settings.persistentNotificationEnabled,
-            onChanged: (v) =>
-                update((c) => c.copyWith(persistentNotificationEnabled: v)),
-          ),
-          SettingsSwitchRow(
-            palette: p,
-            title: shared.vibrateOnAlertTitle,
-            subtitle: s.vibrationSubtitle,
-            value: settings.vibrateOnAlert,
-            onChanged: (v) => update((c) => c.copyWith(vibrateOnAlert: v)),
-          ),
-
-          SettingsSectionHeader(palette: p, title: s.securitySection),
-          SettingsSwitchRow(
-            palette: p,
-            title: shared.biometricLockTitle,
-            subtitle: s.biometricSubtitle,
-            value: settings.biometricLockEnabled,
-            onChanged: (v) =>
-                update((c) => c.copyWith(biometricLockEnabled: v)),
-          ),
-          if (settings.biometricLockEnabled)
-            _OptionBlock(
-              palette: p,
-              header: s.unlockGracePeriod,
-              subtitle: s.unlockGraceSubtitle,
-              child: SettingsChipRow<int>(
+              SettingsSwitchRow(
                 palette: p,
-                options: _graceOptions(s),
-                selected: settings.biometricGraceSeconds,
-                monospace: true,
-                onSelected: (seconds) =>
-                    update((c) => c.copyWith(biometricGraceSeconds: seconds)),
+                title: s.bubbleTitle,
+                subtitle: s.bubbleSubtitle,
+                value: settings.floatingBubbleEnabled,
+                statusLabel: bubbleStatus,
+                statusColor: bubbleStatusColor,
+                onChanged: (v) => bubbleController.toggleBubble(
+                  enable: v,
+                  hasNotifPermission: bubble.notifGranted,
+                  hasOverlayPermission: bubble.overlayGranted,
+                  updateSettings: update,
+                ),
               ),
-            ),
-
-          SettingsSectionHeader(palette: p, title: shared.capturePrivacyTitle),
-          _OptionBlock(
-            palette: p,
-            header: s.anrThresholdTitle,
-            subtitle: s.anrThresholdSubtitle,
-            child: SettingsChipRow<int>(
-              palette: p,
-              options: _anrOptions(s),
-              selected: settings.anrThresholdMinutes,
-              monospace: true,
-              onSelected: (minutes) =>
-                  update((c) => c.copyWith(anrThresholdMinutes: minutes)),
-            ),
-          ),
-          _OptionBlock(
-            palette: p,
-            header: s.logRetentionTitle,
-            subtitle: s.logRetentionSubtitle,
-            child: SettingsChipRow<int>(
-              palette: p,
-              options: _retentionOptions(s),
-              selected: settings.logRetentionMinutes,
-              monospace: true,
-              onSelected: (minutes) =>
-                  update((c) => c.copyWith(logRetentionMinutes: minutes)),
-            ),
-          ),
-          SettingsSwitchRow(
-            palette: p,
-            title: s.redactHeadersTitle,
-            subtitle: settings.redactSensitiveHeaders
-                ? s.redactMasking(redactHeaders)
-                : s.redactRaw(redactHeaders),
-            value: settings.redactSensitiveHeaders,
-            onChanged: (v) =>
-                update((c) => c.copyWith(redactSensitiveHeaders: v)),
-          ),
-          SettingsSwitchRow(
-            palette: p,
-            title: s.confirmClearTitle,
-            subtitle: s.confirmClearSubtitle,
-            value: !settings.confirmBeforeClear,
-            onChanged: (v) => update((c) => c.copyWith(confirmBeforeClear: !v)),
-          ),
-
-          SettingsSectionHeader(palette: p, title: s.groupingSection),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: SettingsGroupingCard(
-              palette: p,
-              settings: settings,
-              onUpdate: update,
-            ),
-          ),
-
-          SettingsSectionHeader(palette: p, title: s.networkSection),
-          _OptionBlock(
-            palette: p,
-            subtitle: s.networkSubtitle,
-            child: SettingsChipRow<NetworkSimulationMode>(
-              palette: p,
-              options: [
-                for (final mode in NetworkSimulationMode.values)
-                  SettingsChipOption(value: mode, label: s.networkModeLabel(mode)),
+              if (settings.floatingBubbleEnabled) ...[
+                SettingsChoiceBlock(
+                  palette: p,
+                  title: s.bubbleHeight,
+                  subtitle: s.bubbleNote,
+                  child: SettingsChipRow<BubbleSize>(
+                    palette: p,
+                    options: _bubbleSizeOptions(s),
+                    selected: settings.bubbleSize,
+                    onSelected: (size) =>
+                        update((c) => c.copyWith(bubbleSize: size)),
+                  ),
+                ),
+                SettingsSwitchRow(
+                  palette: p,
+                  title: s.autoCloseBubble,
+                  value: settings.autoCloseBubbleOnTaskRemoved,
+                  onChanged: (v) => update(
+                    (c) => c.copyWith(autoCloseBubbleOnTaskRemoved: v),
+                  ),
+                ),
               ],
-              selected: settings.networkSimulationMode,
-              perRow: 3,
-              onSelected: (mode) =>
-                  update((c) => c.copyWith(networkSimulationMode: mode)),
-            ),
+              SettingsSwitchRow(
+                palette: p,
+                title: s.persistentNotificationTitle,
+                subtitle: s.persistentNotificationSubtitle,
+                value: settings.persistentNotificationEnabled,
+                onChanged: (v) =>
+                    update((c) => c.copyWith(persistentNotificationEnabled: v)),
+              ),
+              SettingsSwitchRow(
+                palette: p,
+                title: s.vibrationTitle,
+                subtitle: s.vibrationSubtitle,
+                value: settings.vibrateOnAlert,
+                onChanged: (v) => update((c) => c.copyWith(vibrateOnAlert: v)),
+              ),
+            ],
           ),
 
-          SettingsSectionHeader(
+          SettingsSection(
+            palette: p,
+            title: s.securitySection,
+            children: [
+              SettingsSwitchRow(
+                palette: p,
+                title: s.biometricTitle,
+                subtitle: s.biometricSubtitle,
+                value: settings.biometricLockEnabled,
+                onChanged: (v) =>
+                    update((c) => c.copyWith(biometricLockEnabled: v)),
+              ),
+              if (settings.biometricLockEnabled)
+                SettingsChoiceBlock(
+                  palette: p,
+                  title: s.unlockGracePeriod,
+                  subtitle: s.unlockGraceSubtitle,
+                  valueLabel: s.durationSeconds(settings.biometricGraceSeconds),
+                  child: SettingsChipRow<int>(
+                    palette: p,
+                    options: _graceOptions(s),
+                    selected: settings.biometricGraceSeconds,
+                    monospace: true,
+                    onSelected: (seconds) => update(
+                      (c) => c.copyWith(biometricGraceSeconds: seconds),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+
+          SettingsSection(
+            palette: p,
+            title: s.capturePrivacySection,
+            children: [
+              SettingsChoiceBlock(
+                palette: p,
+                title: s.anrThresholdTitle,
+                subtitle: s.anrThresholdSubtitle,
+                valueLabel: s.durationMinutes(settings.anrThresholdMinutes),
+                child: SettingsChipRow<int>(
+                  palette: p,
+                  options: _anrOptions(s),
+                  selected: settings.anrThresholdMinutes,
+                  monospace: true,
+                  onSelected: (minutes) =>
+                      update((c) => c.copyWith(anrThresholdMinutes: minutes)),
+                ),
+              ),
+              SettingsChoiceBlock(
+                palette: p,
+                title: s.logRetentionTitle,
+                subtitle: s.logRetentionSubtitle,
+                valueLabel: s.durationMinutes(settings.logRetentionMinutes),
+                child: SettingsChipRow<int>(
+                  palette: p,
+                  options: _retentionOptions(s),
+                  selected: settings.logRetentionMinutes,
+                  monospace: true,
+                  onSelected: (minutes) =>
+                      update((c) => c.copyWith(logRetentionMinutes: minutes)),
+                ),
+              ),
+              SettingsSwitchRow(
+                palette: p,
+                title: s.redactHeadersTitle,
+                subtitle: redactHeaders,
+                monospaceSubtitle: true,
+                value: settings.redactSensitiveHeaders,
+                onChanged: (v) =>
+                    update((c) => c.copyWith(redactSensitiveHeaders: v)),
+              ),
+              SettingsSwitchRow(
+                palette: p,
+                title: s.confirmClearTitle,
+                subtitle: s.confirmClearSubtitle,
+                value: !settings.confirmBeforeClear,
+                onChanged: (v) =>
+                    update((c) => c.copyWith(confirmBeforeClear: !v)),
+              ),
+            ],
+          ),
+
+          SettingsSection(
+            palette: p,
+            title: s.groupingSection,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                child: SettingsGroupingCard(
+                  palette: p,
+                  settings: settings,
+                  onUpdate: update,
+                ),
+              ),
+            ],
+          ),
+
+          SettingsSection(
+            palette: p,
+            title: s.networkSection,
+            children: [
+              SettingsChoiceBlock(
+                palette: p,
+                subtitle: s.networkSubtitle,
+                child: SettingsChipRow<NetworkSimulationMode>(
+                  palette: p,
+                  options: [
+                    for (final mode in NetworkSimulationMode.values)
+                      SettingsChipOption(
+                        value: mode,
+                        label: s.networkModeLabel(mode),
+                      ),
+                  ],
+                  selected: settings.networkSimulationMode,
+                  perRow: 3,
+                  onSelected: (mode) =>
+                      update((c) => c.copyWith(networkSimulationMode: mode)),
+                ),
+              ),
+            ],
+          ),
+
+          SettingsSection(
             palette: p,
             title: s.deviceStudioSection,
-          ),
-          SettingsDeviceStudioRow(
-            palette: p,
-            language: settings.language,
-            onOpen: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => AppTraceDeviceStudioScreen(palette: p),
+            children: [
+              SettingsDeviceStudioRow(
+                palette: p,
+                language: settings.language,
+                onOpen: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => AppTraceDeviceStudioScreen(palette: p),
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
         ],
       ),
@@ -373,71 +419,6 @@ class AppTraceSettingsTab extends ConsumerWidget {
           onDismiss();
         },
       ),
-    );
-  }
-}
-
-class _OptionBlock extends StatelessWidget {
-  final AppTracePalette palette;
-  final String? header;
-  final String? subtitle;
-  final Widget child;
-
-  const _OptionBlock({
-    required this.palette,
-    required this.child,
-    this.header,
-    this.subtitle,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final p = palette;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (header != null) Text(header!, style: AppTraceTokens.labelMd(p.onSurface)),
-          if (subtitle != null)
-            Text(subtitle!, style: AppTraceTokens.bodySm(p.onSurfaceVariant)),
-          const SizedBox(height: 8),
-          child,
-        ],
-      ),
-    );
-  }
-}
-
-class _SegmentRow<T> extends StatelessWidget {
-  final AppTracePalette palette;
-  final List<SettingsChipOption<T>> options;
-  final T selected;
-  final ValueChanged<T> onSelected;
-
-  const _SegmentRow({
-    required this.palette,
-    required this.options,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        for (var i = 0; i < options.length; i++) ...[
-          Expanded(
-            child: SettingsSegmentPill(
-              palette: palette,
-              label: options[i].label,
-              selected: options[i].value == selected,
-              onTap: () => onSelected(options[i].value),
-            ),
-          ),
-          if (i < options.length - 1) const SizedBox(width: 6),
-        ],
-      ],
     );
   }
 }

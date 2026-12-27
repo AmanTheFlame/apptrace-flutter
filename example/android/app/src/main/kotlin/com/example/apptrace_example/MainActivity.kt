@@ -1,5 +1,6 @@
 package com.example.apptrace_example
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+// BiometricPrompt (local_auth) requires a FragmentActivity host.
+class MainActivity : FlutterFragmentActivity()

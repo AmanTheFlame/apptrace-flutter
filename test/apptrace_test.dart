@@ -286,13 +286,13 @@ void main() {
       // Switch to Settings tab
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
-      expect(find.text('THEME & APPEARANCE'), findsOneWidget);
+      expect(find.text('APPEARANCE'), findsOneWidget);
       await tester.scrollUntilVisible(
-        find.text('PERMISSIONS'),
+        find.text('PERMISSIONS & OVERLAY'),
         200,
         scrollable: find.byType(Scrollable).last,
       );
-      expect(find.text('PERMISSIONS'), findsOneWidget);
+      expect(find.text('PERMISSIONS & OVERLAY'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('CAPTURE & PRIVACY'),
         200,
@@ -337,7 +337,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byTooltip('Share'), findsOneWidget);
-        expect(find.text('Latency'), findsOneWidget);
+        expect(find.text('Duration'), findsOneWidget);
         expect(find.text('Feed (12)'), findsNothing);
 
         await tester.tap(find.text('Request'));

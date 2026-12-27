@@ -5,6 +5,7 @@ import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 import 'package:apptrace_flutter/src/feature/feed/feed_strings.dart';
 import 'package:apptrace_flutter/src/feature/feed/util/feed_tones.dart';
+import 'package:apptrace_flutter/src/feature/feed/widgets/feed_row_badge.dart';
 
 /// HTTP feed row in compact or regular density (Android `NetworkFeedCard`).
 class FeedNetworkCard extends StatelessWidget {
@@ -28,7 +29,8 @@ class FeedNetworkCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = palette;
-    final tone = p.toneFg(networkTone(log));
+    final toneKind = networkTone(log);
+    final tone = p.toneFg(toneKind);
     final badge = networkBadge(log, FeedStrings.of(strings.language));
     final time = AppTraceFormat.time(log.requestTime);
     final size = AppTraceFormat.bytes(log.totalSizeBytes);
@@ -37,8 +39,8 @@ class FeedNetworkCard extends StatelessWidget {
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: feedRowBackground(p, isSelected: isSelected, isSeen: isSeen),
-        border: Border(bottom: BorderSide(color: p.outlineVariant)),
+        color: feedRowBackground(p, isSelected: isSelected),
+        border: Border(bottom: BorderSide(color: feedRowDividerColor(p))),
       ),
       child: Padding(
         padding: EdgeInsets.symmetric(
@@ -46,14 +48,14 @@ class FeedNetworkCard extends StatelessWidget {
           vertical: compact ? 8 : 12,
         ),
         child: compact
-            ? _buildCompact(tone, badge, endpoint, time, size, duration)
+            ? _buildCompact(toneKind, badge, endpoint, time, size, duration)
             : _buildRegular(tone, badge, endpoint, time, size, duration),
       ),
     );
   }
 
   Widget _buildCompact(
-    Color tone,
+    AppTraceTone toneKind,
     String badge,
     String endpoint,
     String time,
@@ -61,6 +63,11 @@ class FeedNetworkCard extends StatelessWidget {
     String duration,
   ) {
     final p = palette;
+    final tone = p.toneFg(toneKind);
+    final endpointColor =
+        toneKind == AppTraceTone.warning || toneKind == AppTraceTone.error
+        ? tone
+        : p.onSurface;
     final meta = [
       if (log.isMocked) strings.badgeMocked else log.host,
       time,
@@ -70,24 +77,12 @@ class FeedNetworkCard extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        SizedBox(
+        FeedRowBadge(
+          text: badge,
+          style: feedCompactBadgeStyle(tone),
           width: 40,
-          child: Row(
-            children: [
-              Text(badge, style: AppTraceTokens.labelXs(tone)),
-              if (!isSeen) ...[
-                const SizedBox(width: 4),
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: p.primary,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ],
-            ],
-          ),
+          showUnseenDot: !isSeen,
+          dotColor: p.primary,
         ),
         const SizedBox(width: 8),
         Expanded(
@@ -98,13 +93,13 @@ class FeedNetworkCard extends StatelessWidget {
                 endpoint,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppTraceTokens.monoSm(p.onSurface),
+                style: AppTraceTokens.monoSm(endpointColor),
               ),
               Text(
                 meta,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppTraceTokens.labelXs(p.onSurfaceVariant),
+                style: feedCompactMetaStyle(p.onSurfaceVariant),
               ),
             ],
           ),

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'mock_conflict_flow.dart';
 import 'mock_endpoint_grouping.dart';
+import 'mock_list_toolbar.dart';
 import 'mock_rule_editor_screen.dart';
 import 'mock_rule_group_card.dart';
 import 'mock_rule_row.dart';
@@ -106,23 +107,11 @@ class AppTraceMocksTab extends ConsumerWidget {
                 onDeleteClick: deleteSelected,
               )
             else
-              CommonSummaryBar(
+              MockListToolbar(
                 title: summaryTitle,
+                addTooltip: s.addRuleTooltip,
                 palette: p,
-                trailing: [
-                  TextButton.icon(
-                    onPressed: () => openMockRuleEditor(context, palette: p),
-                    icon: Icon(Icons.add_rounded, size: 16, color: p.primary),
-                    label: Text(
-                      s.newRule,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: p.primary,
-                      ),
-                    ),
-                  ),
-                ],
+                onAdd: () => openMockRuleEditor(context, palette: p),
               ),
             if (groups.isEmpty)
               CommonEmptyState(
@@ -165,25 +154,24 @@ class AppTraceMocksTab extends ConsumerWidget {
     final expanded = expandedOverride ?? hasActive;
     final tab = ref.read(mocksTabProvider.notifier);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: MockRuleGroupCard(
-        palette: palette,
-        endpointPath: groupRules.first.pathPattern.trim(),
-        rules: groupRules,
-        expanded: expanded,
-        onToggle: () => tab.setExpanded(endpointKey, !expanded),
-        children: [
-          for (var i = 0; i < groupRules.length; i++) ...[
-            if (i > 0)
-              Divider(
-                height: 1,
-                color: palette.outlineVariant.withValues(alpha: 0.5),
-              ),
-            _ruleRow(context, ref, groupRules[i], selected, onSwitch),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MockRuleGroupCard(
+          palette: palette,
+          endpointPath: groupRules.first.pathPattern.trim(),
+          rules: groupRules,
+          expanded: expanded,
+          onToggle: () => tab.setExpanded(endpointKey, !expanded),
+          children: [
+            for (var i = 0; i < groupRules.length; i++) ...[
+              if (i > 0) Divider(height: 1, color: palette.outlineVariant),
+              _ruleRow(context, ref, groupRules[i], selected, onSwitch),
+            ],
           ],
-        ],
-      ),
+        ),
+        Divider(height: 1, color: palette.outlineVariant),
+      ],
     );
   }
 

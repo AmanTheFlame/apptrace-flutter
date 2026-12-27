@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 import 'package:apptrace_flutter/src/feature/feed/util/feed_tones.dart';
+import 'package:apptrace_flutter/src/feature/feed/widgets/feed_row_badge.dart';
 
 /// Crash, ANR, and event feed row in compact or regular density (Android `EventFeedCard`).
 class FeedEventCard extends StatelessWidget {
@@ -34,14 +35,6 @@ class FeedEventCard extends StatelessWidget {
       event.meta,
     ].where((s) => s.isNotEmpty).join(' • ');
 
-    final badge = Text(eventBadge(event), style: AppTraceTokens.labelXs(tone));
-    final unseenDot = isSeen
-        ? null
-        : Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(color: p.primary, shape: BoxShape.circle),
-          );
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -56,15 +49,17 @@ class FeedEventCard extends StatelessWidget {
             metaLine,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: AppTraceTokens.labelXs(p.onSurfaceVariant),
+            style: compact
+                ? feedCompactMetaStyle(p.onSurfaceVariant)
+                : AppTraceTokens.labelXs(p.onSurfaceVariant),
           ),
       ],
     );
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: feedRowBackground(p, isSelected: isSelected, isSeen: isSeen),
-        border: Border(bottom: BorderSide(color: p.outlineVariant)),
+        color: feedRowBackground(p, isSelected: isSelected),
+        border: Border(bottom: BorderSide(color: feedRowDividerColor(p))),
       ),
       child: Padding(
         padding: EdgeInsets.symmetric(
@@ -72,19 +67,18 @@ class FeedEventCard extends StatelessWidget {
           vertical: compact ? 8 : 12,
         ),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: compact
+              ? CrossAxisAlignment.center
+              : CrossAxisAlignment.start,
           children: [
-            SizedBox(
+            FeedRowBadge(
+              text: eventBadge(event),
+              style: compact
+                  ? feedCompactBadgeStyle(tone)
+                  : AppTraceTokens.labelXs(tone),
               width: compact ? 40 : 44,
-              child: Row(
-                children: [
-                  badge,
-                  if (unseenDot != null) ...[
-                    const SizedBox(width: 4),
-                    unseenDot,
-                  ],
-                ],
-              ),
+              showUnseenDot: !isSeen,
+              dotColor: p.primary,
             ),
             const SizedBox(width: 8),
             Expanded(child: body),

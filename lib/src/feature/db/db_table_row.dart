@@ -7,12 +7,14 @@ import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 class DbTableRow extends StatelessWidget {
   final AppTracePalette palette;
   final DbTable table;
+  final String rowsLabel;
   final VoidCallback onTap;
 
   const DbTableRow({
     super.key,
     required this.palette,
     required this.table,
+    required this.rowsLabel,
     required this.onTap,
   });
 
@@ -22,33 +24,29 @@ class DbTableRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTraceTokens.gutterLg,
+          vertical: AppTraceTokens.gutterMd,
+        ),
         child: Row(
           children: [
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    table.name,
-                    style: AppTraceTokens.monoMd(p.onSurface),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
+                  Text(table.name, style: AppTraceTokens.monoMd(p.onSurface)),
+                  const SizedBox(height: AppTraceTokens.gutterXs),
                   Text(
                     table.effectiveColumns.join(', '),
-                    style: AppTraceTokens.bodySm(p.onSurfaceVariant),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    style: AppTraceTokens.bodySm(p.onSurfaceVariant).copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 12),
-            Text(
-              '${table.rowCount} rows',
-              style: AppTraceTokens.labelSm(p.primary),
-            ),
+            const SizedBox(width: AppTraceTokens.gutterMd),
+            Text(rowsLabel, style: AppTraceTokens.monoSm(p.primary)),
           ],
         ),
       ),

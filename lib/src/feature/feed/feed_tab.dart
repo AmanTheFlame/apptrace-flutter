@@ -275,6 +275,7 @@ class _AppTraceFeedTabState extends ConsumerState<AppTraceFeedTab> {
     final allSelected =
         activeKeys.isNotEmpty && selectedKeys.containsAll(activeKeys);
 
+    final compact = widget.settings.compactDensity;
     final resolvedPadding =
         (widget.padding ?? const EdgeInsets.all(AppTraceTokens.gutterLg))
             .resolve(Directionality.of(context));
@@ -394,12 +395,19 @@ class _AppTraceFeedTabState extends ConsumerState<AppTraceFeedTab> {
                         strings: s,
                         isLoading: widget.isLoading && widget.logs.isEmpty,
                         isSearching: inspector.feedSearch.trim().isNotEmpty,
-                        padding: EdgeInsets.fromLTRB(
-                          resolvedPadding.left,
-                          0,
-                          resolvedPadding.right,
-                          resolvedPadding.bottom,
-                        ),
+                        padding: compact
+                            ? EdgeInsets.only(bottom: resolvedPadding.bottom)
+                            : EdgeInsets.fromLTRB(
+                                resolvedPadding.left,
+                                0,
+                                resolvedPadding.right,
+                                resolvedPadding.bottom,
+                              ),
+                        groupPadding: compact
+                            ? EdgeInsets.symmetric(
+                                horizontal: resolvedPadding.left,
+                              )
+                            : EdgeInsets.zero,
                         rowBuilder: (item) =>
                             _row(item, items.length, inspector, feed, s),
                       ),

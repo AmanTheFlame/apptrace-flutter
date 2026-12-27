@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'mock_strings.dart';
 
-/// Collapsible card that groups all mock rules sharing one endpoint path.
+/// Collapsible endpoint section that groups all mock rules sharing one path.
 class MockRuleGroupCard extends ConsumerWidget {
   final AppTracePalette palette;
   final String endpointPath;
@@ -27,6 +27,7 @@ class MockRuleGroupCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final p = palette;
     final s = MockStrings.of(ref.watch(appTraceSettingsProvider).language);
     final activeCount = rules.where((rule) => rule.enabled).length;
     final hasActive = activeCount > 0;
@@ -34,14 +35,43 @@ class MockRuleGroupCard extends ConsumerWidget {
         ? s.endpointActiveCount(activeCount, rules.length)
         : s.ruleCount(rules.length);
 
-    return CommonExpandableGroupCard(
-      palette: palette,
-      title: endpointPath,
-      expanded: expanded,
-      onToggle: onToggle,
-      countLabel: countLabel,
-      highlighted: hasActive,
-      child: Column(children: children),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: onToggle,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            color: p.surfaceContainerLow,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    endpointPath,
+                    style: AppTraceTokens.titleMd(
+                      hasActive ? p.primary : p.onSurface,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  countLabel,
+                  style: AppTraceTokens.labelSm(p.onSurfaceVariant),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  expanded ? Icons.expand_less : Icons.expand_more,
+                  size: 20,
+                  color: p.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (expanded) ...children,
+      ],
     );
   }
 }

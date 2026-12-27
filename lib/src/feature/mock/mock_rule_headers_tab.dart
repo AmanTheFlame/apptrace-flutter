@@ -34,31 +34,22 @@ class MockRuleHeadersTab extends ConsumerWidget {
         Row(
           children: [
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${s.headersTitle} (${headers.length})',
-                    style: TextStyle(
-                      color: p.onSurface,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  Text(
-                    s.headersSubtitle,
-                    style: TextStyle(color: p.onSurfaceVariant, fontSize: 12),
-                  ),
-                ],
+              child: Text(
+                '${s.headersTitle} (${headers.length})',
+                style: AppTraceTokens.labelMd(p.onSurfaceVariant),
               ),
             ),
             TextButton.icon(
               onPressed: notifier.addHeader,
               icon: Icon(Icons.add, color: p.primary, size: 18),
-              label: Text(s.headersAdd, style: TextStyle(color: p.primary)),
+              label: Text(
+                s.headersAdd,
+                style: AppTraceTokens.labelMd(p.primary),
+              ),
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         if (headers.isEmpty)
           CommonEmptyState(
             icon: Icons.http,
@@ -69,7 +60,7 @@ class MockRuleHeadersTab extends ConsumerWidget {
         else
           for (final header in headers)
             Padding(
-              padding: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.only(bottom: 8),
               child: MockRuleHeaderRow(
                 key: ValueKey(header.id),
                 palette: p,

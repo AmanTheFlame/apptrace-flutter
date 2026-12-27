@@ -4,9 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
 import 'package:apptrace_flutter/src/data/apptrace_data.dart';
 import 'package:apptrace_flutter/src/feature/detail/detail_strings.dart';
-import 'package:apptrace_flutter/src/feature/detail/search_highlight_text.dart';
+import 'package:apptrace_flutter/src/feature/detail/logic/event_stack_frames.dart';
 
-/// Stack tab: selectable stack trace, or the empty state when none was captured.
+/// Stack tab: selectable stack trace with application frames highlighted, or
+/// the empty state when none was captured.
 class EventStackTab extends ConsumerWidget {
   final String? stackTrace;
   final AppTracePalette palette;
@@ -29,25 +30,32 @@ class EventStackTab extends ConsumerWidget {
         palette: palette,
       );
     }
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: [
-        CommonCard(
-          palette: palette,
-          title: s.tabStack,
-          contentPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          child: SearchHighlightText(
-            text: trace,
-            searchQuery: '',
-            palette: palette,
-            style: TextStyle(
-              color: palette.onSurface,
-              fontFamily: 'monospace',
-              fontSize: 12,
-            ),
+    final highlighted = topAppStackFrames(trace, limit: 2).toSet();
+    final lines = trace.split('\n');
+    final baseStyle = AppTraceTokens.monoSm(
+      palette.onSurface,
+    ).copyWith(height: 1.625);
+    final errorStyle = baseStyle.copyWith(color: palette.error);
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(AppTraceTokens.gutterLg),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: SelectableText.rich(
+          TextSpan(
+            children: [
+              for (var i = 0; i < lines.length; i++)
+                TextSpan(
+                  text: i == lines.length - 1 ? lines[i] : '${lines[i]}\n',
+                  style: highlighted.contains(lines[i].trim())
+                      ? errorStyle
+                      : baseStyle,
+                ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 }
+

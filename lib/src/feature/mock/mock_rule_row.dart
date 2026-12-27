@@ -5,8 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'mock_strings.dart';
+import 'mock_switch.dart';
 
-/// One mock rule inside an endpoint group card.
+/// One mock rule row: status code, method and detail, followed by the enable switch.
 class MockRuleRow extends ConsumerWidget {
   final MockRule rule;
   final AppTracePalette palette;
@@ -38,9 +39,7 @@ class MockRuleRow extends ConsumerWidget {
         : p.success;
     final bgColor = selected
         ? p.primary.withValues(alpha: p.isDark ? 0.22 : 0.10)
-        : rule.enabled
-        ? p.surface
-        : p.surface.withValues(alpha: 0.6);
+        : p.surface;
     final state = rule.enabled ? s.rowActive : s.rowPaused;
     final size = AppTraceFormat.bytes(rule.responseBody.length);
 
@@ -50,49 +49,37 @@ class MockRuleRow extends ConsumerWidget {
         onTap: onTap,
         onLongPress: onLongPress,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
               SizedBox(
-                width: 40,
+                width: 44,
                 child: Text(
                   '${rule.statusCode}',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: statusColor,
-                  ),
+                  style: AppTraceTokens.monoSm(statusColor)
+                      .copyWith(fontWeight: FontWeight.w700),
                 ),
               ),
-              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       rule.method.toUpperCase(),
-                      style: AppTraceTokens.monoMd(
-                        rule.enabled && rule.statusCode >= 400
-                            ? statusColor
-                            : p.onSurface,
-                      ).copyWith(fontWeight: FontWeight.w600),
+                      style: AppTraceTokens.titleMd(p.onSurface),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2),
                     Text(
                       s.ruleDetail(rule.delayMs, size, state),
-                      style: AppTraceTokens.bodySm(p.onSurfaceVariant),
+                      style: AppTraceTokens.labelSm(p.onSurfaceVariant),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              AppTraceSwitch(
-                value: rule.enabled,
-                palette: p,
-                onChanged: onToggle,
-              ),
+              MockSwitch(value: rule.enabled, palette: p, onChanged: onToggle),
             ],
           ),
         ),

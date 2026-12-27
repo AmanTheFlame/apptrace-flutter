@@ -53,27 +53,51 @@ class _MockRuleHeaderRowState extends ConsumerState<MockRuleHeaderRow> {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(
-          child: CommonTextField(
-            label: s.headerNamePlaceholder,
-            palette: p,
-            controller: _keyController,
-            onChanged: widget.onKeyChanged,
+          child: _headerField(
+            p,
+            TextField(
+              controller: _keyController,
+              onChanged: widget.onKeyChanged,
+              style: AppTraceTokens.monoSm(p.onSurface),
+              decoration: InputDecoration.collapsed(
+                hintText: s.headerNamePlaceholder,
+                hintStyle: AppTraceTokens.monoSm(p.onSurfaceVariant),
+              ),
+            ),
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 4),
         Expanded(
-          child: CommonTextField(
-            label: s.headerValuePlaceholder,
-            palette: p,
-            controller: _valueController,
-            onChanged: widget.onValueChanged,
+          child: _headerField(
+            p,
+            TextField(
+              controller: _valueController,
+              onChanged: widget.onValueChanged,
+              style: AppTraceTokens.monoSm(p.onSurface),
+              decoration: InputDecoration.collapsed(
+                hintText: s.headerValuePlaceholder,
+                hintStyle: AppTraceTokens.monoSm(p.onSurfaceVariant),
+              ),
+            ),
           ),
         ),
         IconButton(
+          tooltip: s.removeHeader,
           onPressed: widget.onRemove,
-          icon: Icon(Icons.close, color: p.onSurfaceVariant),
+          icon: Icon(Icons.close, color: p.onSurfaceVariant, size: 18),
         ),
       ],
+    );
+  }
+
+  Widget _headerField(AppTracePalette p, Widget child) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        border: Border.all(color: p.outlineVariant),
+        borderRadius: BorderRadius.circular(AppTraceTokens.radiusDefault),
+      ),
+      child: child,
     );
   }
 }

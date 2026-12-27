@@ -8,6 +8,8 @@ import 'package:apptrace_flutter/src/data/apptrace_data.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 
 import 'database_notifier.dart';
+import 'db_info_strip.dart';
+import 'db_mode_tab_bar.dart';
 import 'db_strings.dart';
 import 'db_table_detail_screen.dart';
 import 'db_table_logic.dart';
@@ -43,7 +45,9 @@ class _AppTraceDatabaseTabState extends ConsumerState<AppTraceDatabaseTab> {
     super.initState();
     Future.microtask(() {
       if (!mounted) return;
-      ref.read(databaseProvider.notifier).seedLocalIndex(widget.initialTabIndex);
+      ref
+          .read(databaseProvider.notifier)
+          .seedLocalIndex(widget.initialTabIndex);
     });
   }
 
@@ -68,18 +72,16 @@ class _AppTraceDatabaseTabState extends ConsumerState<AppTraceDatabaseTab> {
               palette: widget.palette,
               language: widget.strings.language,
               revealed: current.revealedTables.contains(live.name),
-              onToggleReveal: () => ref
-                  .read(databaseProvider.notifier)
-                  .toggleReveal(live.name),
+              onToggleReveal: () =>
+                  ref.read(databaseProvider.notifier).toggleReveal(live.name),
               onCopyJson: () {
                 final json = ref
                     .read(databaseProvider.notifier)
                     .copyTableJson(live);
                 Clipboard.setData(ClipboardData(text: json));
               },
-              onClear: () => ref
-                  .read(localDbControllerProvider)
-                  .clearTableRows(live.name),
+              onClear: () =>
+                  ref.read(localDbControllerProvider).clearTableRows(live.name),
             );
           },
         ),
@@ -99,7 +101,8 @@ class _AppTraceDatabaseTabState extends ConsumerState<AppTraceDatabaseTab> {
   Widget build(BuildContext context) {
     final p = widget.palette;
     final state = ref.watch(databaseProvider);
-    final tables = ref.watch(localDbTablesProvider).valueOrNull ?? widget.tables;
+    final tables =
+        ref.watch(localDbTablesProvider).valueOrNull ?? widget.tables;
     final locals = localTablesOf(tables);
     final prefs = preferenceTablesOf(tables);
 
@@ -107,7 +110,9 @@ class _AppTraceDatabaseTabState extends ConsumerState<AppTraceDatabaseTab> {
       final label = next.lastCopiedLabel;
       if (label == null || label == previous?.lastCopiedLabel) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(DbStrings.of(widget.strings.language).copied(label))),
+        SnackBar(
+          content: Text(DbStrings.of(widget.strings.language).copied(label)),
+        ),
       );
       ref.read(databaseProvider.notifier).clearCopiedEvent();
     });
@@ -121,70 +126,78 @@ class _AppTraceDatabaseTabState extends ConsumerState<AppTraceDatabaseTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          CommonTabBar(
+          DbModeTabBar(
             palette: p,
-            selectedIndex: state.preferenceTab ? 1 : 0,
-            onTabSelected: (index) => _selectTab(index == 1),
-            tabs: [
-              CommonTabItem(label: s.localDbTab, count: locals.length),
-              CommonTabItem(label: s.preferenceTab, count: prefs.length),
-            ],
+            preferenceSelected: state.preferenceTab,
+            localLabel: s.localDbTab,
+            preferenceLabel: s.preferenceTab,
+            onSelected: _selectTab,
           ),
-          CommonSummaryBar(
+          DbInfoStrip(
             palette: p,
             title: state.preferenceTab
                 ? s.preferenceStoreTitle
                 : s.localDatabaseTitle,
             subtitle: s.tablesAndRows(visible.length, rowCount),
-            trailing: [
-              CommonBadge(
-                contentColor: p.primary,
-                containerColor: p.surfaceContainerHigh,
-                borderColor: p.outlineVariant,
-                text: state.preferenceTab ? s.prefsBadge : s.sqliteBadge,
-              ),
-            ],
+            badge: state.preferenceTab ? s.prefsBadge : s.sqliteBadge,
           ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: CommonOutlinedButton(
-                label: s.refresh,
-                palette: p,
-                onClick: () => ref.invalidate(localDbTablesProvider),
-              ),
-            ),
-          ),
+          Divider(height: 1, color: _dividerColor(p)),
           Expanded(
-            child: visible.isEmpty
-                ? (state.preferenceTab
-                    ? CommonEmptyState(
-                        icon: Icons.key_outlined,
-                        title: s.noPreferencesTitle,
-                        subtitle: s.noPreferencesSubtitle,
-                        palette: p,
-                      )
-                    : CommonEmptyState(
-                        icon: Icons.storage_outlined,
-                        title: s.noLocalTablesTitle,
-                        subtitle: s.noLocalTablesSubtitle,
-                        palette: p,
-                      ))
-                : ListView.separated(
+            child: RefreshIndicator(
+              color: p.primary,
+              onRefresh: () async => ref.invalidate(localDbTablesProvider),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  if (visible.isEmpty) {
+                    return ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        SizedBox(
+                          height: constraints.maxHeight,
+                          child: _emptyState(p, s, state.preferenceTab),
+                        ),
+                      ],
+                    );
+                  }
+                  return ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     itemCount: visible.length,
                     separatorBuilder: (_, _) =>
-                        Divider(height: 1, color: p.outlineVariant),
+                        Divider(height: 1, color: _dividerColor(p)),
                     itemBuilder: (context, index) => DbTableRow(
                       palette: p,
                       table: visible[index],
+                      rowsLabel: s.rowsCount(visible[index].rowCount),
                       onTap: () =>
                           _openTable(visible[index], state.preferenceTab),
                     ),
-                  ),
+                  );
+                },
+              ),
+            ),
           ),
         ],
       ),
+    );
+  }
+
+  Color _dividerColor(AppTracePalette p) =>
+      p.outlineVariant.withValues(alpha: 0.6);
+
+  Widget _emptyState(AppTracePalette p, DbStrings s, bool preference) {
+    if (preference) {
+      return CommonEmptyState(
+        icon: Icons.key_outlined,
+        title: s.noPreferencesTitle,
+        subtitle: s.noPreferencesSubtitle,
+        palette: p,
+      );
+    }
+    return CommonEmptyState(
+      icon: Icons.storage_outlined,
+      title: s.noLocalTablesTitle,
+      subtitle: s.noLocalTablesSubtitle,
+      palette: p,
     );
   }
 }

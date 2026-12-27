@@ -21,19 +21,22 @@ class SettingsChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = palette;
+    final textColor = selected ? p.onPrimary : p.onSurfaceVariant;
     final textStyle = monospace
-        ? AppTraceTokens.monoSm(selected ? p.onPrimary : p.onSurface)
-        : AppTraceTokens.labelSm(selected ? p.onPrimary : p.onSurface);
+        ? AppTraceTokens.monoSm(textColor)
+        : AppTraceTokens.labelSm(textColor);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(AppTraceTokens.radiusSm),
+      borderRadius: BorderRadius.circular(AppTraceTokens.radiusDefault),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(vertical: AppTraceTokens.gutterXs),
         decoration: BoxDecoration(
-          color: selected ? p.primary : p.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(AppTraceTokens.radiusSm),
+          color: selected ? p.primary : null,
+          border: Border.all(color: selected ? p.primary : p.outlineVariant),
+          borderRadius: BorderRadius.circular(AppTraceTokens.radiusDefault),
         ),
-        child: Text(label, style: textStyle),
+        child: Text(label, style: textStyle, textAlign: TextAlign.center),
       ),
     );
   }

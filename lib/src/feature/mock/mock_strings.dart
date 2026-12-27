@@ -53,6 +53,14 @@ class MockStrings {
   final String rawLabel;
   final String headerKeyHint;
   final String headerValueHint;
+  final String methodLabel;
+  final String msUnit;
+  final String removeHeader;
+  final String copyBody;
+  final String addRuleTooltip;
+  final String backTooltip;
+  final String saveTooltip;
+  final String deleteTooltip;
   final Map<int, String> statusPresets;
 
   const MockStrings._({
@@ -103,6 +111,14 @@ class MockStrings {
     required this.rawLabel,
     required this.headerKeyHint,
     required this.headerValueHint,
+    required this.methodLabel,
+    required this.msUnit,
+    required this.removeHeader,
+    required this.copyBody,
+    required this.addRuleTooltip,
+    required this.backTooltip,
+    required this.saveTooltip,
+    required this.deleteTooltip,
     required this.statusPresets,
   });
 
@@ -158,6 +174,14 @@ class MockStrings {
     rawLabel: 'Raw',
     headerKeyHint: 'Header',
     headerValueHint: 'Value',
+    methodLabel: 'Method',
+    msUnit: 'ms',
+    removeHeader: 'Remove header',
+    copyBody: 'Copy body',
+    addRuleTooltip: 'New rule',
+    backTooltip: 'Back to API mocks',
+    saveTooltip: 'Save',
+    deleteTooltip: 'Delete',
     statusPresets: {
       200: '200 OK',
       201: '201 Created',
@@ -222,6 +246,14 @@ class MockStrings {
     rawLabel: 'Raw',
     headerKeyHint: 'হেডার',
     headerValueHint: 'মান',
+    methodLabel: 'মেথড',
+    msUnit: 'ms',
+    removeHeader: 'হেডার সরান',
+    copyBody: 'বডি কপি করুন',
+    addRuleTooltip: 'নতুন রুল',
+    backTooltip: 'API মকে ফিরে যান',
+    saveTooltip: 'সেভ করুন',
+    deleteTooltip: 'ডিলিট করুন',
     statusPresets: {
       200: '200 ঠিক আছে',
       201: '201 তৈরি হয়েছে',
@@ -265,6 +297,18 @@ class MockStrings {
       : '$active active • $total rules';
 
   String ruleCount(int count) => _isBangla ? '$count টি রুল' : '$count rule(s)';
+
+  /// Body MIME label shown in the Body tab meta row.
+  String mimeType(MockBodyFormat format) => switch (format) {
+    MockBodyFormat.json => 'application/json',
+    MockBodyFormat.text => 'text/plain',
+    MockBodyFormat.xml => 'application/xml',
+    MockBodyFormat.html => 'text/html',
+    MockBodyFormat.empty => '',
+  };
+
+  String headerTotal(int count) =>
+      _isBangla ? '$countটি হেডার' : '$count headers';
 
   /// Android `apptrace_mock_active_count`.
   String endpointActiveCount(int active, int total) =>

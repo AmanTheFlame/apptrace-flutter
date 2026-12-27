@@ -51,34 +51,42 @@ class MockRuleBodyTab extends ConsumerWidget {
             ),
           ],
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  s.bodyPayloadTitle,
-                  style: TextStyle(
-                    color: p.onSurface,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              if (isJson)
-                TextButton(
-                  onPressed: () =>
-                      notifier.setBody(normalizePayloadForMock(draft.body)),
+          Container(
+            padding: const EdgeInsets.only(bottom: 8),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: p.outlineVariant)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
                   child: Text(
-                    s.formatAction,
-                    style: TextStyle(color: p.primary),
+                    '${s.mimeType(draft.format)} '
+                    '(${AppTraceFormat.bytes(utf8.encode(draft.body).length)})',
+                    style: AppTraceTokens.labelSm(p.onSurfaceVariant),
                   ),
                 ),
-              TextButton(
-                onPressed: () =>
-                    Clipboard.setData(ClipboardData(text: draft.body)),
-                child: Text(s.copyAction, style: TextStyle(color: p.primary)),
-              ),
-            ],
+                if (isJson)
+                  TextButton(
+                    onPressed: () =>
+                        notifier.setBody(normalizePayloadForMock(draft.body)),
+                    child: Text(
+                      s.formatAction,
+                      style: AppTraceTokens.labelMd(p.primary),
+                    ),
+                  ),
+                IconButton(
+                  tooltip: s.copyBody,
+                  onPressed: () =>
+                      Clipboard.setData(ClipboardData(text: draft.body)),
+                  icon: Icon(
+                    Icons.content_copy,
+                    size: 18,
+                    color: p.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 8),
           Expanded(
             child: CommonPagedBodyEditor(
               key: ValueKey(draft.format),
