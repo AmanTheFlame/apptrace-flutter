@@ -17,6 +17,7 @@ import 'package:apptrace_flutter/src/feature/curl/apptrace_feature_curl.dart';
 import 'package:apptrace_flutter/src/feature/mock/apptrace_feature_mock.dart';
 import 'package:apptrace_flutter/src/feature/settings/apptrace_feature_settings.dart';
 import 'package:apptrace_flutter/src/feature/feed/apptrace_feature_feed.dart';
+import 'package:apptrace_flutter/src/feature/lock/apptrace_feature_lock.dart';
 
 /// Full-featured 3-tab swipeable Inspector Hub (Feed, Mocks, Settings)
 /// powered by Riverpod and organized by Clean Architecture feature modules.
@@ -58,10 +59,12 @@ class AppTraceInspectorHub extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ProviderScope(
-      child: _InspectorHubBody(
-        title: title,
-        subtitle: subtitle,
-        initialTab: initialTab,
+      child: BiometricLockGate(
+        child: _InspectorHubBody(
+          title: title,
+          subtitle: subtitle,
+          initialTab: initialTab,
+        ),
       ),
     );
   }
