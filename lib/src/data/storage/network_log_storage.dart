@@ -1,3 +1,5 @@
+// ignore_for_file: prefer_initializing_formals
+
 import 'package:apptrace_flutter/src/data/storage/apptrace_json_store.dart';
 import 'package:apptrace_flutter/src/domain/apptrace_domain.dart';
 

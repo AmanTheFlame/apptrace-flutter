@@ -25,7 +25,10 @@ class MockListToolbar extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = palette;
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+      constraints: const BoxConstraints(
+        minHeight: AppTraceTokens.tabBarItemHeight + 2,
+      ),
+      padding: const EdgeInsets.fromLTRB(12, 0, 6, 0),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: p.outlineVariant)),
       ),
@@ -40,11 +43,17 @@ class MockListToolbar extends StatelessWidget {
           IconButton(
             tooltip: addTooltip,
             onPressed: onAdd,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+            visualDensity: VisualDensity.compact,
             icon: Icon(Icons.add, color: p.primary, size: 20),
           ),
           IconButton(
             tooltip: pauseTooltip,
             onPressed: onPauseAll,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+            visualDensity: VisualDensity.compact,
             icon: Icon(Icons.pause_circle_outline, color: p.primary, size: 20),
           ),
         ],

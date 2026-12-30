@@ -55,6 +55,7 @@ class SettingsBubbleNotifier extends Notifier<SettingsBubbleState> {
   void syncPermissions({
     required bool notifGranted,
     required bool overlayGranted,
+    required FloatingMode bubbleModeOnEnable,
     SettingsUpdater? updateSettings,
   }) {
     final autoEnableNotif = state.pendingEnableNotification && notifGranted;
@@ -75,7 +76,7 @@ class SettingsBubbleNotifier extends Notifier<SettingsBubbleState> {
           persistentNotificationEnabled:
               autoEnableNotif ? true : cur.persistentNotificationEnabled,
           floatingBubbleEnabled: autoEnableBubble ? true : cur.floatingBubbleEnabled,
-          floatingMode: autoEnableBubble ? FloatingMode.systemBubble : cur.floatingMode,
+          floatingMode: autoEnableBubble ? bubbleModeOnEnable : cur.floatingMode,
         ),
       );
     }
@@ -104,6 +105,7 @@ class SettingsBubbleNotifier extends Notifier<SettingsBubbleState> {
     required bool enable,
     required bool hasNotifPermission,
     required bool hasOverlayPermission,
+    required FloatingMode bubbleModeOnEnable,
     required SettingsUpdater updateSettings,
   }) {
     if (!enable) {
@@ -129,7 +131,7 @@ class SettingsBubbleNotifier extends Notifier<SettingsBubbleState> {
     updateSettings(
       (cur) => cur.copyWith(
         floatingBubbleEnabled: true,
-        floatingMode: FloatingMode.systemBubble,
+        floatingMode: bubbleModeOnEnable,
       ),
     );
   }

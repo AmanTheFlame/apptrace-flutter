@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,6 +28,7 @@ class AppTraceOverlay extends StatelessWidget {
   final String title;
   final String? subtitle;
   final bool enabled;
+  final bool? showBubble;
   final GlobalKey<NavigatorState>? navigatorKey;
 
   const AppTraceOverlay({
@@ -35,6 +37,7 @@ class AppTraceOverlay extends StatelessWidget {
     this.title = 'AppTrace',
     this.subtitle,
     this.enabled = true,
+    this.showBubble,
     this.navigatorKey,
   });
 
@@ -46,6 +49,7 @@ class AppTraceOverlay extends StatelessWidget {
         title: title,
         subtitle: subtitle,
         navigatorKey: navigatorKey,
+        showBubble: showBubble,
         child: child,
       ),
     );
@@ -57,12 +61,14 @@ class _OverlayBody extends ConsumerStatefulWidget {
   final String title;
   final String? subtitle;
   final GlobalKey<NavigatorState>? navigatorKey;
+  final bool? showBubble;
 
   const _OverlayBody({
     required this.child,
     required this.title,
     this.subtitle,
     this.navigatorKey,
+    this.showBubble,
   });
 
   @override
@@ -74,6 +80,22 @@ class _OverlayBodyState extends ConsumerState<_OverlayBody> {
   final ValueNotifier<Rect?> _cardRect = ValueNotifier<Rect?>(null);
   bool _expanded = false;
   bool _hubOpen = false;
+  bool _fullHubInOverlay = false;
+  Offset? _bubblePointerStart;
+  bool _bubbleDragging = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!kIsWeb) return;
+    if (Uri.base.queryParameters[AppTraceInspectorHub.webOpenQueryParam] !=
+        '1') {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _openFullHub();
+    });
+  }
 
   @override
   void dispose() {
@@ -86,33 +108,34 @@ class _OverlayBodyState extends ConsumerState<_OverlayBody> {
     final navigator =
         widget.navigatorKey?.currentState ?? Navigator.maybeOf(context);
     if (navigator == null) {
-      debugPrint(
-        'AppTraceOverlay: No Navigator found. Pass `navigatorKey` to both '
-        'MaterialApp and AppTraceOverlay when used inside MaterialApp.builder.',
-      );
+      setState(() {
+        _expanded = false;
+        _hubOpen = true;
+        _fullHubInOverlay = true;
+      });
       return;
     }
 
     setState(() {
       _expanded = false;
       _hubOpen = true;
+      _fullHubInOverlay = false;
     });
-    navigator
-        .push<void>(
-          MaterialPageRoute<void>(
-            builder: (_) => AppTraceInspectorHub(
-              title: widget.title,
-              subtitle: widget.subtitle,
-            ),
-          ),
-        )
-        .whenComplete(() {
-          if (mounted) {
-            setState(() => _hubOpen = false);
-          } else {
-            _hubOpen = false;
-          }
+    AppTraceInspectorHub.open(
+      navigator.context,
+      title: widget.title,
+      subtitle: widget.subtitle,
+    ).whenComplete(() {
+      if (mounted) {
+        setState(() {
+          _hubOpen = false;
+          _fullHubInOverlay = false;
         });
+      } else {
+        _hubOpen = false;
+        _fullHubInOverlay = false;
+      }
+    });
   }
 
   void _openDetail(
@@ -120,9 +143,17 @@ class _OverlayBodyState extends ConsumerState<_OverlayBody> {
     NetworkLog? log,
     TraceEvent? event,
   }) {
+    if (kIsWeb) {
+      _openFullHub();
+      return;
+    }
+
     final navigator =
         widget.navigatorKey?.currentState ?? Navigator.maybeOf(context);
-    if (navigator == null) return;
+    if (navigator == null) {
+      _openFullHub();
+      return;
+    }
     setState(() {
       _expanded = false;
       _hubOpen = true;
@@ -158,9 +189,13 @@ class _OverlayBodyState extends ConsumerState<_OverlayBody> {
 
     hubFuture.whenComplete(() {
       if (mounted) {
-        setState(() => _hubOpen = false);
+        setState(() {
+          _hubOpen = false;
+          _fullHubInOverlay = false;
+        });
       } else {
         _hubOpen = false;
+        _fullHubInOverlay = false;
       }
     });
   }
@@ -168,7 +203,35 @@ class _OverlayBodyState extends ConsumerState<_OverlayBody> {
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(appTraceSettingsProvider);
-    if (!settings.floatingBubbleEnabled || _hubOpen) return widget.child;
+    final isBubbleVisible =
+        widget.showBubble ?? (kIsWeb || settings.floatingBubbleEnabled);
+    if (!isBubbleVisible) return widget.child;
+    if (_hubOpen && !_fullHubInOverlay) return widget.child;
+
+    if (_fullHubInOverlay) {
+      final directionality =
+          Directionality.maybeOf(context) ?? TextDirection.ltr;
+      return Directionality(
+        textDirection: directionality,
+        child: Stack(
+          children: [
+            widget.child,
+            Positioned.fill(
+              child: Material(
+                child: AppTraceInspectorHub(
+                  title: widget.title,
+                  subtitle: widget.subtitle,
+                  onClose: () => setState(() {
+                    _hubOpen = false;
+                    _fullHubInOverlay = false;
+                  }),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     final strings = AppTraceStrings.of(settings.language);
     final alerts = ref.watch(appTraceAlertCountProvider);
@@ -195,45 +258,39 @@ class _OverlayBodyState extends ConsumerState<_OverlayBody> {
         );
         final offset = _customOffset ?? defaultOffset;
 
-        final maxCardWidth = (constraints.maxWidth - 16).clamp(240.0, 640.0);
+        final cardWidth = constraints.maxWidth;
         final maxCardHeight =
-            (constraints.maxHeight - padding.top - padding.bottom - 24).clamp(
-              220.0,
+            (constraints.maxHeight - padding.top - padding.bottom - 16).clamp(
+              0.0,
               constraints.maxHeight,
             );
-        final defaultCardWidth = (constraints.maxWidth - 24).clamp(
-          240.0,
-          maxCardWidth,
-        );
-        final defaultCardHeight = (constraints.maxHeight * 0.48).clamp(
-          240.0,
-          420.0,
-        );
+        final defaultCardHeight =
+            (maxCardHeight * settings.bubbleSize.heightFraction).clamp(
+              0.0,
+              maxCardHeight,
+            );
         final defaultCardRect = Rect.fromLTWH(
-          (constraints.maxWidth - defaultCardWidth) / 2,
+          0,
           (constraints.maxHeight - padding.bottom - 20 - defaultCardHeight)
               .clamp(
                 padding.top + 8,
                 (constraints.maxHeight - defaultCardHeight - padding.bottom - 8)
                     .clamp(padding.top + 8, double.infinity),
               ),
-          defaultCardWidth,
+          cardWidth,
           defaultCardHeight,
         );
 
         Rect clampRect(Rect rect) {
-          final w = rect.width.clamp(240.0, maxCardWidth);
-          final h = rect.height.clamp(200.0, maxCardHeight);
-          final maxLeft = (constraints.maxWidth - w - 8).clamp(
-            8.0,
-            double.infinity,
-          );
+          final w = cardWidth;
+          final h = defaultCardHeight;
+          const maxLeft = 0.0;
           final maxTop = (constraints.maxHeight - h - padding.bottom - 8).clamp(
             padding.top + 8,
             double.infinity,
           );
           return Rect.fromLTWH(
-            rect.left.clamp(8.0, maxLeft),
+            rect.left.clamp(0.0, maxLeft),
             rect.top.clamp(padding.top + 8, maxTop),
             w,
             h,
@@ -267,22 +324,6 @@ class _OverlayBodyState extends ConsumerState<_OverlayBody> {
                         );
                         _cardRect.value = clampRect(cur.shift(delta));
                       },
-                      onResize: (delta) {
-                        final cur = clampRect(
-                          _cardRect.value ?? defaultCardRect,
-                        );
-                        final nextW = (cur.width + delta.dx).clamp(
-                          240.0,
-                          maxCardWidth,
-                        );
-                        final nextH = (cur.height + delta.dy).clamp(
-                          200.0,
-                          maxCardHeight,
-                        );
-                        _cardRect.value = clampRect(
-                          Rect.fromLTWH(cur.left, cur.top, nextW, nextH),
-                        );
-                      },
                       onClose: () => setState(() => _expanded = false),
                       onExpand: _openFullHub,
                       onTogglePause: () =>
@@ -305,22 +346,49 @@ class _OverlayBodyState extends ConsumerState<_OverlayBody> {
                   40.0,
                   (constraints.maxHeight - 60).clamp(40.0, double.infinity),
                 ),
-                child: GestureDetector(
-                  onPanUpdate: (details) {
-                    setState(() {
-                      final base = _customOffset ?? defaultOffset;
-                      _customOffset = base + details.delta;
-                    });
-                  },
-                  onTap: () => setState(() => _expanded = true),
-                  child: _BubblePill(
-                    palette: palette,
-                    strings: strings,
-                    alerts: alerts,
-                    hasActiveMocks:
-                        (ref.watch(mockRulesProvider).valueOrNull ??
-                                ref.watch(mockRuleRepositoryProvider).rules)
-                            .any((r) => r.enabled),
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: Listener(
+                    behavior: HitTestBehavior.opaque,
+                    onPointerDown: (event) {
+                      _bubblePointerStart = event.position;
+                      _bubbleDragging = false;
+                    },
+                    onPointerMove: (event) {
+                      final start = _bubblePointerStart;
+                      if (start == null) return;
+                      final deltaFromStart = event.position - start;
+                      if (!_bubbleDragging &&
+                          deltaFromStart.distanceSquared > 36) {
+                        _bubbleDragging = true;
+                      }
+                      if (!_bubbleDragging) return;
+                      setState(() {
+                        final base = _customOffset ?? defaultOffset;
+                        _customOffset = base + event.delta;
+                      });
+                      _bubblePointerStart = event.position;
+                    },
+                    onPointerUp: (_) {
+                      if (!_bubbleDragging && mounted) {
+                        setState(() => _expanded = true);
+                      }
+                      _bubblePointerStart = null;
+                      _bubbleDragging = false;
+                    },
+                    onPointerCancel: (_) {
+                      _bubblePointerStart = null;
+                      _bubbleDragging = false;
+                    },
+                    child: _BubblePill(
+                      palette: palette,
+                      strings: strings,
+                      alerts: alerts,
+                      hasActiveMocks:
+                          (ref.watch(mockRulesProvider).valueOrNull ??
+                                  ref.watch(mockRuleRepositoryProvider).rules)
+                              .any((r) => r.enabled),
+                    ),
                   ),
                 ),
               ),
@@ -420,7 +488,6 @@ class _MiniInspectorCard extends StatefulWidget {
   final List<TraceEvent> events;
   final double maxHeight;
   final ValueChanged<Offset> onDrag;
-  final ValueChanged<Offset> onResize;
   final VoidCallback onClose;
   final VoidCallback onExpand;
   final VoidCallback onTogglePause;
@@ -437,7 +504,6 @@ class _MiniInspectorCard extends StatefulWidget {
     required this.events,
     required this.maxHeight,
     required this.onDrag,
-    required this.onResize,
     required this.onClose,
     required this.onExpand,
     required this.onTogglePause,
@@ -864,29 +930,6 @@ class _MiniInspectorCardState extends State<_MiniInspectorCard> {
                     ),
                   ),
               ],
-            ),
-            Positioned(
-              right: 0,
-              bottom: 0,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onPanUpdate: (details) => widget.onResize(details.delta),
-                child: SizedBox(
-                  width: 36,
-                  height: 36,
-                  child: Align(
-                    alignment: Alignment.bottomRight,
-                    child: Padding(
-                      padding: const EdgeInsets.all(6),
-                      child: Icon(
-                        Icons.south_east_rounded,
-                        size: 16,
-                        color: p.onSurfaceVariant.withValues(alpha: 0.75),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
             ),
           ],
         ),

@@ -208,6 +208,32 @@ void main() {
       expect(AppTrace.events.first.type, TraceEventType.crash);
     });
 
+    test('setOnCrashListener receives callback and captures crash event', () {
+      Object? capturedError;
+      StackTrace? capturedStack;
+      TraceEvent? capturedEvent;
+
+      AppTrace.setOnCrashListener((error, stackTrace, event) {
+        capturedError = error;
+        capturedStack = stackTrace;
+        capturedEvent = event;
+      });
+
+      final testError = StateError('Test crash callback');
+      final testStack = StackTrace.current;
+      AppTrace.logCrash(testError, testStack, subtitle: 'TestIsolate');
+
+      expect(capturedError, testError);
+      expect(capturedStack, testStack);
+      expect(capturedEvent?.type, TraceEventType.crash);
+      expect(capturedEvent?.subtitle, 'TestIsolate');
+
+      AppTrace.setOnCrashListener(null);
+      capturedError = null;
+      AppTrace.logCrash(StateError('Should not trigger'), null);
+      expect(capturedError, isNull);
+    });
+
     test('pruneExpiredLogs removes entries older than retentionPeriod', () {
       AppTrace.updateSettings(
         (s) => s.copyWith(retentionPeriod: const Duration(hours: 1)),
@@ -281,7 +307,7 @@ void main() {
       await tester.tap(find.text('Mocks'));
       await tester.pumpAndSettle();
       expect(find.text('1 active • 1 rules'), findsOneWidget);
-      expect(find.textContaining('/v1/recommendations'), findsOneWidget);
+      expect(find.text('GET /v1/recommendations'), findsOneWidget);
 
       // Switch to Settings tab
       await tester.tap(find.text('Settings'));
@@ -342,13 +368,11 @@ void main() {
 
         await tester.tap(find.text('Request'));
         await tester.pumpAndSettle();
-        expect(find.textContaining('Request Body'), findsOneWidget);
-        expect(find.textContaining('Request Headers'), findsOneWidget);
+        expect(find.textContaining('Headers'), findsOneWidget);
         expect(find.textContaining('crt_881'), findsOneWidget);
 
         await tester.tap(find.text('Response'));
         await tester.pumpAndSettle();
-        expect(find.textContaining('Response Body'), findsOneWidget);
         expect(find.textContaining('Response Headers'), findsOneWidget);
         expect(find.textContaining('ord_554'), findsOneWidget);
 

@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../mvi/inspector_intent.dart';
 import '../mvi/inspector_notifier.dart';
@@ -25,17 +27,23 @@ import 'package:apptrace_flutter/src/feature/lock/apptrace_feature_lock.dart';
 /// Works seamlessly inside a host app's [ProviderScope] or standalone without
 /// requiring any setup in the host app.
 class AppTraceInspectorHub extends StatelessWidget {
+  static const webOpenQueryParam = 'apptrace_hub';
+
   final String title;
   final String? subtitle;
 
   /// Tab to select on open. When null, the last active tab is restored.
   final int? initialTab;
 
+  /// Optional callback executed when closing the hub inside an overlay.
+  final VoidCallback? onClose;
+
   const AppTraceInspectorHub({
     super.key,
     this.title = 'AppTrace',
     this.subtitle,
     this.initialTab,
+    this.onClose,
   });
 
   /// Convenience helper to push [AppTraceInspectorHub] onto the nearest [Navigator].
@@ -44,7 +52,33 @@ class AppTraceInspectorHub extends StatelessWidget {
     String title = 'AppTrace',
     String? subtitle,
     int? initialTab,
-  }) {
+  }) async {
+    if (kIsWeb) {
+      if (Uri.base.queryParameters[webOpenQueryParam] == '1') {
+        return Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => AppTraceInspectorHub(
+              title: title,
+              subtitle: subtitle,
+              initialTab: initialTab,
+            ),
+          ),
+        );
+      }
+
+      final query = Map<String, String>.from(Uri.base.queryParameters)
+        ..[webOpenQueryParam] = '1';
+      final target = Uri.base.replace(queryParameters: query);
+      final launched = await launchUrl(
+        target,
+        webOnlyWindowName: '_blank',
+      );
+      if (!launched) {
+        throw StateError('Could not open AppTrace in a new browser tab.');
+      }
+      return;
+    }
+
     return Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => AppTraceInspectorHub(
@@ -64,6 +98,7 @@ class AppTraceInspectorHub extends StatelessWidget {
           title: title,
           subtitle: subtitle,
           initialTab: initialTab,
+          onClose: onClose,
         ),
       ),
     );
@@ -74,11 +109,13 @@ class _InspectorHubBody extends ConsumerStatefulWidget {
   final String title;
   final String? subtitle;
   final int? initialTab;
+  final VoidCallback? onClose;
 
   const _InspectorHubBody({
     required this.title,
     this.subtitle,
     this.initialTab,
+    this.onClose,
   });
 
   @override
@@ -164,7 +201,7 @@ class _InspectorHubBodyState extends ConsumerState<_InspectorHubBody> {
     final bottomNavHeight = mediaPadding.bottom + 64;
     final tabPadding = EdgeInsets.fromLTRB(
       AppTraceTokens.gutterLg,
-      headerHeight + AppTraceTokens.gutterLg,
+      headerHeight,
       AppTraceTokens.gutterLg,
       bottomNavHeight + AppTraceTokens.gutterLg,
     );
@@ -187,6 +224,8 @@ class _InspectorHubBodyState extends ConsumerState<_InspectorHubBody> {
       ),
       child: AppTraceEdgeToEdge(
         palette: palette,
+        statusBarBackgroundColor: palette.isDark ? palette.surface : palette.primary,
+        statusBarIconBrightnessOverride: Brightness.light,
         child: Scaffold(
           backgroundColor: palette.background,
           extendBody: true,
@@ -301,179 +340,195 @@ class _InspectorHubBodyState extends ConsumerState<_InspectorHubBody> {
           ),
         ),
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF1A6EFF), Color(0xFF004CCD)],
-              ),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: p.isDark
-                    ? p.outlineVariant
-                    : Colors.white.withValues(alpha: 0.35),
-              ),
-            ),
-            child: const Icon(
-              Icons.monitor_heart_outlined,
-              size: 19,
-              color: Colors.white,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        widget.title,
-                        style: AppTraceTokens.titleLg(
-                          barFg,
-                        ).copyWith(fontWeight: FontWeight.w700, fontSize: 18),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: p.isDark
-                            ? (isLive ? p.successSoft : p.warningSoft)
-                            : Colors.white.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: p.isDark
-                                  ? (isLive ? p.success : p.warning)
-                                  : (isLive
-                                        ? const Color(0xFF6EE7B7)
-                                        : const Color(0xFFFCD34D)),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            isLive ? s.live : s.paused,
-                            style: AppTraceTokens.labelXs(
-                              p.isDark
-                                  ? (isLive ? p.success : p.warning)
-                                  : Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: AppTraceTokens.tabBarItemHeight + 2,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF1A6EFF), Color(0xFF004CCD)],
                 ),
-                if (domainText.isNotEmpty)
-                  Text(
-                    domainText,
-                    style: AppTraceTokens.bodySm(barSubFg),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: p.isDark
+                      ? p.outlineVariant
+                      : Colors.white.withValues(alpha: 0.35),
+                ),
+              ),
+              child: const Icon(
+                Icons.monitor_heart_outlined,
+                size: 19,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          widget.title,
+                          style: AppTraceTokens.titleLg(
+                            barFg,
+                          ).copyWith(fontWeight: FontWeight.w700, fontSize: 18),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: p.isDark
+                              ? (isLive ? p.successSoft : p.warningSoft)
+                              : Colors.white.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: p.isDark
+                                    ? (isLive ? p.success : p.warning)
+                                    : (isLive
+                                          ? const Color(0xFF6EE7B7)
+                                          : const Color(0xFFFCD34D)),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              isLive ? s.live : s.paused,
+                              style: AppTraceTokens.labelXs(
+                                p.isDark
+                                    ? (isLive ? p.success : p.warning)
+                                    : Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-              ],
-            ),
-          ),
-          if (_activeTab == 0) ...[
-            IconButton(
-              tooltip: s.exportSession,
-              icon: Icon(
-                Icons.share_rounded,
-                color: barFg.withValues(
-                  alpha: (logs.isNotEmpty || events.isNotEmpty) ? 1.0 : 0.4,
-                ),
-                size: 20,
+                  if (domainText.isNotEmpty)
+                    Text(
+                      domainText,
+                      style: AppTraceTokens.bodySm(barSubFg),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                ],
               ),
-              onPressed: (logs.isNotEmpty || events.isNotEmpty)
-                  ? () => showAppTraceSessionExportSheet(
-                      context,
-                      palette: p,
-                      logs: logs,
-                      events: events,
-                      appName: widget.title,
-                    )
-                  : null,
             ),
-            IconButton(
-              tooltip: s.actionSearch,
-              icon: Icon(Icons.search_rounded, color: barFg, size: 20),
-              onPressed: () => ref
-                  .read(inspectorNotifierProvider.notifier)
-                  .dispatch(const ToggleFeedSearch()),
-            ),
-            IconButton(
-              tooltip: s.clearFeed,
-              icon: Icon(
-                Icons.delete_outline_rounded,
-                color: barFg.withValues(
-                  alpha: (logs.isNotEmpty || events.isNotEmpty) ? 1.0 : 0.4,
+            if (_activeTab == 0) ...[
+              IconButton(
+                tooltip: s.exportSession,
+                icon: Icon(
+                  Icons.share_rounded,
+                  color: barFg.withValues(
+                    alpha: (logs.isNotEmpty || events.isNotEmpty) ? 1.0 : 0.4,
+                  ),
+                  size: 20,
                 ),
-                size: 20,
+                onPressed: (logs.isNotEmpty || events.isNotEmpty)
+                    ? () => showAppTraceSessionExportSheet(
+                        context,
+                        palette: p,
+                        logs: logs,
+                        events: events,
+                        appName: widget.title,
+                      )
+                    : null,
               ),
-              onPressed: (logs.isNotEmpty || events.isNotEmpty)
-                  ? () => _clearFeed(
-                      p,
-                      ref.read(appTraceSettingsProvider),
-                      logs,
-                      events,
-                    )
-                  : null,
-            ),
-          ] else if (_activeTab == 2) ...[
+              IconButton(
+                tooltip: s.actionSearch,
+                icon: Icon(Icons.search_rounded, color: barFg, size: 20),
+                onPressed: () => ref
+                    .read(inspectorNotifierProvider.notifier)
+                    .dispatch(const ToggleFeedSearch()),
+              ),
+              IconButton(
+                tooltip: s.clearFeed,
+                icon: Icon(
+                  Icons.delete_outline_rounded,
+                  color: barFg.withValues(
+                    alpha: (logs.isNotEmpty || events.isNotEmpty) ? 1.0 : 0.4,
+                  ),
+                  size: 20,
+                ),
+                onPressed: (logs.isNotEmpty || events.isNotEmpty)
+                    ? () => _clearFeed(
+                        p,
+                        ref.read(appTraceSettingsProvider),
+                        logs,
+                        events,
+                      )
+                    : null,
+              ),
+            ] else if (_activeTab == 2) ...[
+              IconButton(
+                tooltip: s.exportSession,
+                icon: Icon(
+                  Icons.share_rounded,
+                  color: barFg.withValues(
+                    alpha: (logs.isNotEmpty || events.isNotEmpty) ? 1.0 : 0.4,
+                  ),
+                  size: 20,
+                ),
+                onPressed: (logs.isNotEmpty || events.isNotEmpty)
+                    ? () => showAppTraceSessionExportSheet(
+                        context,
+                        palette: p,
+                        logs: logs,
+                        events: events,
+                        appName: widget.title,
+                      )
+                    : null,
+              ),
+            ] else if (_activeTab == 4) ...[
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: Text(
+                  'v1.0.0',
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: barFg,
+                  ),
+                ),
+              ),
+            ],
             IconButton(
-              tooltip: s.exportSession,
-              icon: Icon(
-                Icons.share_rounded,
-                color: barFg.withValues(
-                  alpha: (logs.isNotEmpty || events.isNotEmpty) ? 1.0 : 0.4,
-                ),
-                size: 20,
-              ),
-              onPressed: (logs.isNotEmpty || events.isNotEmpty)
-                  ? () => showAppTraceSessionExportSheet(
-                      context,
-                      palette: p,
-                      logs: logs,
-                      events: events,
-                      appName: widget.title,
-                    )
-                  : null,
-            ),
-          ] else if (_activeTab == 4) ...[
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: Text(
-                'v1.0.0',
-                style: TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: barFg,
-                ),
-              ),
+              tooltip: s.actionClose,
+              icon: Icon(Icons.close_rounded, color: barFg, size: 20),
+              onPressed: () {
+                if (widget.onClose != null) {
+                  widget.onClose!();
+                } else {
+                  Navigator.maybePop(context);
+                }
+              },
             ),
           ],
-        ],
+        ),
       ),
     );
   }

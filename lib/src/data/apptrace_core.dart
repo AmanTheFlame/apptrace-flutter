@@ -47,6 +47,7 @@ class AppTraceCore {
   final AppTraceNotificationService notifications =
       AppTraceNotificationService();
   final LocalDbScanner dbScanner = SharedPrefsDbScanner();
+  AppTraceCrashListener? onCrashListener;
 
   late final CrashHandler _crashHandler = AppTraceCrashHandler(
     onCrash: (error, stackTrace) =>
@@ -135,12 +136,19 @@ class AppTraceCore {
     AppTraceConfig config = const AppTraceConfig(),
     bool enableCrashHandler = true,
     bool enableAnrWatchdog = true,
+    AppTraceCrashListener? onCrashListener,
   }) {
+    instance.onCrashListener = onCrashListener;
     instance._applyConfig(config);
     instance._applyRuntimeHooks(
       enableCrashHandler: enableCrashHandler,
       enableAnrWatchdog: enableAnrWatchdog,
     );
+  }
+
+  /// Sets or clears the custom crash listener callback.
+  static void setOnCrashListener(AppTraceCrashListener? listener) {
+    instance.onCrashListener = listener;
   }
 
   /// Updates the live configuration using [transform].
@@ -152,6 +160,7 @@ class AppTraceCore {
 
   /// Stops the ANR watchdog and removes the crash hook.
   static Future<void> shutdown() async {
+    instance.onCrashListener = null;
     instance._crashHandler.uninstall();
     await instance._anrWatchdog.stop();
   }
@@ -255,19 +264,21 @@ class AppTraceCore {
     String meta = 'Uncaught Exception',
   }) {
     if (!instance.isCapturing) return;
-    instance.eventStore.add(
-      TraceEvent(
-        id: instance.nextId(),
-        type: TraceEventType.crash,
-        title: error.toString(),
-        subtitle: subtitle,
-        meta: meta,
-        timestamp: DateTime.now(),
-        details: error.toString(),
-        stackTrace: stackTrace?.toString(),
-      ),
+    final event = TraceEvent(
+      id: instance.nextId(),
+      type: TraceEventType.crash,
+      title: error.toString(),
+      subtitle: subtitle,
+      meta: meta,
+      timestamp: DateTime.now(),
+      details: error.toString(),
+      stackTrace: stackTrace?.toString(),
     );
+    instance.eventStore.add(event);
     instance._triggerAlertVibration();
+    try {
+      instance.onCrashListener?.call(error, stackTrace, event);
+    } catch (_) {}
   }
 
   /// Records an ANR / main-thread stall event.

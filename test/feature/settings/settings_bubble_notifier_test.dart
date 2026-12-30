@@ -20,6 +20,7 @@ void main() {
       enable: true,
       hasNotifPermission: false,
       hasOverlayPermission: false,
+      bubbleModeOnEnable: FloatingMode.systemBubble,
       updateSettings: update,
     );
     expect(container.read(settingsBubbleProvider).showOverlayPermissionSheet, isTrue);
@@ -28,6 +29,7 @@ void main() {
     notifier.syncPermissions(
       notifGranted: true,
       overlayGranted: false,
+      bubbleModeOnEnable: FloatingMode.systemBubble,
       updateSettings: update,
     );
     expect(settings.floatingBubbleEnabled, isFalse);
@@ -35,6 +37,7 @@ void main() {
     notifier.syncPermissions(
       notifGranted: true,
       overlayGranted: true,
+      bubbleModeOnEnable: FloatingMode.systemBubble,
       updateSettings: update,
     );
     expect(settings.floatingBubbleEnabled, isTrue);
@@ -45,6 +48,7 @@ void main() {
       enable: false,
       hasNotifPermission: true,
       hasOverlayPermission: true,
+      bubbleModeOnEnable: FloatingMode.systemBubble,
       updateSettings: update,
     );
     expect(settings.floatingBubbleEnabled, isFalse);
@@ -53,6 +57,7 @@ void main() {
       enable: true,
       hasNotifPermission: true,
       hasOverlayPermission: true,
+      bubbleModeOnEnable: FloatingMode.systemBubble,
       updateSettings: update,
     );
     expect(settings.floatingBubbleEnabled, isTrue);

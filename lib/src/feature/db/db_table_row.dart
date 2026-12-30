@@ -8,6 +8,7 @@ class DbTableRow extends StatelessWidget {
   final AppTracePalette palette;
   final DbTable table;
   final String rowsLabel;
+  final String storeLabel;
   final VoidCallback onTap;
 
   const DbTableRow({
@@ -15,6 +16,7 @@ class DbTableRow extends StatelessWidget {
     required this.palette,
     required this.table,
     required this.rowsLabel,
+    required this.storeLabel,
     required this.onTap,
   });
 
@@ -25,7 +27,7 @@ class DbTableRow extends StatelessWidget {
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(
-          horizontal: AppTraceTokens.gutterLg,
+          horizontal: AppTraceTokens.gutterMd,
           vertical: AppTraceTokens.gutterMd,
         ),
         child: Row(
@@ -46,7 +48,17 @@ class DbTableRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppTraceTokens.gutterMd),
-            Text(rowsLabel, style: AppTraceTokens.monoSm(p.primary)),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  storeLabel,
+                  style: AppTraceTokens.labelXs(p.onSurfaceVariant),
+                ),
+                const SizedBox(height: 2),
+                Text(rowsLabel, style: AppTraceTokens.monoSm(p.primary)),
+              ],
+            ),
           ],
         ),
       ),

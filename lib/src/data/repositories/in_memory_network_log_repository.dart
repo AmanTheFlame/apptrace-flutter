@@ -1,3 +1,5 @@
+// ignore_for_file: prefer_initializing_formals
+
 import 'dart:async';
 
 import 'package:apptrace_flutter/src/data/storage/network_log_storage.dart';

@@ -27,7 +27,7 @@ class DbModeTabBar extends StatelessWidget {
     final p = palette;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: p.isDark ? p.surface : p.primary,
+        color: p.surface,
         border: Border(bottom: BorderSide(color: p.outlineVariant)),
       ),
       child: Row(

@@ -19,14 +19,14 @@ enum FloatingMode {
   const FloatingMode(this.label);
 }
 
-/// Floating bubble height tier (Android: 480/600/760 dp).
+/// Floating inspector height as a fraction of the available screen height.
 enum BubbleSize {
-  small(480),
-  medium(600),
-  large(760);
+  small(0.4),
+  medium(0.6),
+  large(0.8);
 
-  final int heightDp;
-  const BubbleSize(this.heightDp);
+  final double heightFraction;
+  const BubbleSize(this.heightFraction);
 }
 
 /// Floating bubble content density.

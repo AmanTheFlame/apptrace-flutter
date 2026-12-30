@@ -55,8 +55,10 @@ class FeedPage extends StatelessWidget {
       itemCount: groups.length,
       itemBuilder: (context, index) {
         final group = groups[index];
+        if (group.items.isEmpty) return const SizedBox.shrink();
         if (!group.isGrouped) return rowBuilder(group.items.first);
         return Padding(
+          key: ValueKey('${group.key}_$index'),
           padding: groupPadding,
           child: FeedGroupCard(
             group: group,

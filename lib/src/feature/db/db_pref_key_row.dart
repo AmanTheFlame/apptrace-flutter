@@ -7,6 +7,7 @@ class DbPrefKeyRow extends StatelessWidget {
   final AppTracePalette palette;
   final String prefKey;
   final String value;
+  final String storeLabel;
   final VoidCallback onTap;
 
   const DbPrefKeyRow({
@@ -14,6 +15,7 @@ class DbPrefKeyRow extends StatelessWidget {
     required this.palette,
     required this.prefKey,
     required this.value,
+    required this.storeLabel,
     required this.onTap,
   });
 
@@ -30,7 +32,7 @@ class DbPrefKeyRow extends StatelessWidget {
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(
-          horizontal: AppTraceTokens.gutterLg,
+          horizontal: AppTraceTokens.gutterMd,
           vertical: AppTraceTokens.gutterMd,
         ),
         child: Row(
@@ -45,12 +47,22 @@ class DbPrefKeyRow extends StatelessWidget {
             ),
             const SizedBox(width: AppTraceTokens.gutterMd),
             Flexible(
-              child: Text(
-                value,
-                style: AppTraceTokens.monoSm(valueColor),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.end,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    storeLabel,
+                    style: AppTraceTokens.labelXs(p.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    value,
+                    style: AppTraceTokens.monoSm(valueColor),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                  ),
+                ],
               ),
             ),
           ],

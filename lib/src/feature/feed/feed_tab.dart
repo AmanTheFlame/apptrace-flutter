@@ -275,7 +275,6 @@ class _AppTraceFeedTabState extends ConsumerState<AppTraceFeedTab> {
     final allSelected =
         activeKeys.isNotEmpty && selectedKeys.containsAll(activeKeys);
 
-    final compact = widget.settings.compactDensity;
     final resolvedPadding =
         (widget.padding ?? const EdgeInsets.all(AppTraceTokens.gutterLg))
             .resolve(Directionality.of(context));
@@ -309,35 +308,38 @@ class _AppTraceFeedTabState extends ConsumerState<AppTraceFeedTab> {
                   strings: s,
                 ),
               ),
-            Padding(
-              padding: sidePadding.copyWith(top: 8),
-              child: inSelection
-                  ? CommonSelectionBar(
-                      selectedCount: selectedKeys.length,
-                      allSelected: allSelected,
-                      palette: p,
-                      strings: s,
-                      onToggleSelectAll: () =>
-                          feedNotifier.toggleSelectAll(activeKeys),
-                      onDeleteClick: () =>
-                          _confirmDeleteSelected(p, selectedKeys),
-                    )
-                  : FeedFilterChipsRow(
-                      palette: p,
-                      labels: [
-                        '${s.filterAll} ($totalCount)',
-                        '${s.filterHttp} (${widget.logs.length})',
-                        '${s.filterCrashes} ($crashCount)',
-                        '${s.filterAnr} ($anrCount)',
-                        '${s.filterEvents} ($eventCount)',
-                      ],
-                      selectedIndex: activePage,
-                      onSelect: _selectPage,
-                    ),
-            ),
-            if (!inSelection && activePage == _httpPageIndex)
+            if (inSelection)
               Padding(
                 padding: sidePadding,
+                child: CommonSelectionBar(
+                  selectedCount: selectedKeys.length,
+                  allSelected: allSelected,
+                  palette: p,
+                  strings: s,
+                  onToggleSelectAll: () =>
+                      feedNotifier.toggleSelectAll(activeKeys),
+                  onDeleteClick: () => _confirmDeleteSelected(p, selectedKeys),
+                ),
+              )
+            else
+              Padding(
+                padding: EdgeInsets.zero,
+                child: FeedFilterChipsRow(
+                  palette: p,
+                  labels: [
+                    '${s.filterAll} ($totalCount)',
+                    '${s.filterHttp} (${widget.logs.length})',
+                    '${s.filterCrashes} ($crashCount)',
+                    '${s.filterAnr} ($anrCount)',
+                    '${s.filterEvents} ($eventCount)',
+                  ],
+                  selectedIndex: activePage,
+                  onSelect: _selectPage,
+                ),
+              ),
+            if (!inSelection && activePage == _httpPageIndex)
+              Padding(
+                padding: sidePadding.copyWith(top: 8, bottom: 8),
                 child: FeedMethodFilterRow(
                   palette: p,
                   methods: InspectorState.httpMethods,
@@ -395,19 +397,10 @@ class _AppTraceFeedTabState extends ConsumerState<AppTraceFeedTab> {
                         strings: s,
                         isLoading: widget.isLoading && widget.logs.isEmpty,
                         isSearching: inspector.feedSearch.trim().isNotEmpty,
-                        padding: compact
-                            ? EdgeInsets.only(bottom: resolvedPadding.bottom)
-                            : EdgeInsets.fromLTRB(
-                                resolvedPadding.left,
-                                0,
-                                resolvedPadding.right,
-                                resolvedPadding.bottom,
-                              ),
-                        groupPadding: compact
-                            ? EdgeInsets.symmetric(
-                                horizontal: resolvedPadding.left,
-                              )
-                            : EdgeInsets.zero,
+                        padding: EdgeInsets.only(
+                          bottom: resolvedPadding.bottom,
+                        ),
+                        groupPadding: EdgeInsets.zero,
                         rowBuilder: (item) =>
                             _row(item, items.length, inspector, feed, s),
                       ),

@@ -21,13 +21,14 @@ class DbModeTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = palette;
-    final activeColor = p.isDark ? p.primary : p.onPrimary;
-    final inactiveColor = p.isDark ? p.onSurfaceVariant : p.onPrimary;
+    final activeColor = p.primary;
+    final inactiveColor = p.onSurfaceVariant;
     final color = selected ? activeColor : inactiveColor;
     return InkWell(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: AppTraceTokens.gutterMd),
+        constraints: const BoxConstraints(minHeight: AppTraceTokens.tabBarItemHeight),
+        padding: const EdgeInsets.symmetric(vertical: 14),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           border: Border(

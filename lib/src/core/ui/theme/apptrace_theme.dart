@@ -185,6 +185,7 @@ abstract final class AppTraceTokens {
   static const double radiusMd = 12;
   static const double radiusLg = 16;
   static const double radiusXl = 20;
+  static const double tabBarItemHeight = 46;
 
   static const Duration stateChange = Duration(milliseconds: 100);
   static const Duration surfaceEnter = Duration(milliseconds: 200);

@@ -1,5 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import 'package:apptrace_flutter/src/core/common/l10n/apptrace_strings.dart';
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
@@ -89,6 +92,71 @@ class AppTraceSettingsTab extends ConsumerWidget {
         .join(', ');
   }
 
+  static bool get _isAndroid =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  static FloatingMode get _bubbleModeForPlatform =>
+      _isAndroid ? FloatingMode.systemBubble : FloatingMode.inAppOverlay;
+
+  static Future<PermissionStatus> _notificationStatus() async {
+    if (kIsWeb) return PermissionStatus.granted;
+    try {
+      return await Permission.notification.status;
+    } on MissingPluginException {
+      return PermissionStatus.granted;
+    } on PlatformException {
+      return PermissionStatus.granted;
+    }
+  }
+
+  static Future<bool> _overlayGranted() async {
+    if (!_isAndroid) return true;
+    try {
+      final status = await Permission.systemAlertWindow.status;
+      return status.isGranted;
+    } on MissingPluginException {
+      return true;
+    } on PlatformException {
+      return true;
+    }
+  }
+
+  static bool _isNotificationAllowed(PermissionStatus status) {
+    return status.isGranted || status.isLimited || status.isProvisional;
+  }
+
+  static Future<PermissionStatus> _requestNotificationPermission() async {
+    if (kIsWeb) return PermissionStatus.granted;
+    try {
+      return await Permission.notification.request();
+    } on MissingPluginException {
+      return PermissionStatus.granted;
+    } on PlatformException {
+      return PermissionStatus.granted;
+    }
+  }
+
+  static Future<bool> _requestOverlayPermission() async {
+    if (!_isAndroid) return true;
+    try {
+      final status = await Permission.systemAlertWindow.request();
+      return status.isGranted;
+    } on MissingPluginException {
+      return true;
+    } on PlatformException {
+      return true;
+    }
+  }
+
+  static Future<void> _openSystemSettings() async {
+    try {
+      await openAppSettings();
+    } on MissingPluginException {
+      // no-op fallback when plugin is unavailable in current runtime instance
+    } on PlatformException {
+      // no-op fallback when settings open is unsupported
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = palette;
@@ -124,8 +192,12 @@ class AppTraceSettingsTab extends ConsumerWidget {
       },
     );
 
-    final bubbleAllowed = bubble.notifGranted && bubble.overlayGranted;
-    final bubbleStatus = !bubble.notifGranted && !bubble.overlayGranted
+    final bubblePermissionRequired = _isAndroid;
+    final bubbleAllowed = !bubblePermissionRequired ||
+        (bubble.notifGranted && bubble.overlayGranted);
+    final bubbleStatus = !bubblePermissionRequired
+        ? s.permissionAllowed
+        : !bubble.notifGranted && !bubble.overlayGranted
         ? s.bubbleNeedsPermissions
         : !bubble.notifGranted
         ? s.bubbleNeedsNotification
@@ -133,8 +205,8 @@ class AppTraceSettingsTab extends ConsumerWidget {
         ? s.bubbleNeedsOverlay
         : s.permissionAllowed;
     final bubbleStatusColor = bubbleAllowed ? p.success : p.warning;
-    final notifStatus = bubble.notifGranted
-        ? s.permissionAllowed
+    final notifStatus = settings.persistentNotificationEnabled
+        ? (bubble.notifGranted ? s.permissionAllowed : s.permissionOff)
         : s.permissionOff;
 
     final redactHeaders = _titleCaseHeaders(config.redactedHeaders.toList());
@@ -194,13 +266,38 @@ class AppTraceSettingsTab extends ConsumerWidget {
                 palette: p,
                 title: s.notificationsTitle,
                 subtitle: s.notificationsSubtitle,
-                value: bubble.notifGranted,
+                value: settings.persistentNotificationEnabled,
                 statusLabel: notifStatus,
-                statusColor: bubble.notifGranted ? p.success : p.warning,
-                onChanged: (v) {
-                  if (v && !bubble.notifGranted) {
-                    bubbleController.openNotificationPermissionSheet();
+                statusColor: settings.persistentNotificationEnabled
+                    ? p.success
+                    : p.warning,
+                onChanged: (v) async {
+                  if (!v) {
+                    update(
+                      (c) => c.copyWith(persistentNotificationEnabled: false),
+                    );
+                    return;
                   }
+                  var notifStatus = await _notificationStatus();
+                  if (!_isNotificationAllowed(notifStatus)) {
+                    notifStatus = await _requestNotificationPermission();
+                  }
+                  final granted = _isNotificationAllowed(notifStatus);
+                  bubbleController.syncPermissions(
+                    notifGranted: granted,
+                    overlayGranted: await _overlayGranted(),
+                    bubbleModeOnEnable: _bubbleModeForPlatform,
+                    updateSettings: update,
+                  );
+                  if (!granted) {
+                    if (notifStatus.isPermanentlyDenied ||
+                        notifStatus.isRestricted) {
+                      await _openSystemSettings();
+                    }
+                    bubbleController.openNotificationPermissionSheet();
+                    return;
+                  }
+                  update((c) => c.copyWith(persistentNotificationEnabled: true));
                 },
               ),
               SettingsSwitchRow(
@@ -210,24 +307,61 @@ class AppTraceSettingsTab extends ConsumerWidget {
                 value: settings.floatingBubbleEnabled,
                 statusLabel: bubbleStatus,
                 statusColor: bubbleStatusColor,
-                onChanged: (v) => bubbleController.toggleBubble(
-                  enable: v,
-                  hasNotifPermission: bubble.notifGranted,
-                  hasOverlayPermission: bubble.overlayGranted,
-                  updateSettings: update,
-                ),
-                footer: bubble.overlayGranted
+                onChanged: (v) async {
+                  if (!v) {
+                    bubbleController.toggleBubble(
+                      enable: false,
+                      hasNotifPermission: bubble.notifGranted,
+                      hasOverlayPermission: bubble.overlayGranted,
+                      bubbleModeOnEnable: _bubbleModeForPlatform,
+                      updateSettings: update,
+                    );
+                    return;
+                  }
+                  PermissionStatus notifStatus = PermissionStatus.granted;
+                  var notifGranted = true;
+                  var overlayGranted = true;
+                  if (_isAndroid) {
+                    notifStatus = await _notificationStatus();
+                    if (!_isNotificationAllowed(notifStatus)) {
+                      notifStatus = await _requestNotificationPermission();
+                    }
+                    notifGranted = _isNotificationAllowed(notifStatus);
+                    if (!notifGranted &&
+                        (notifStatus.isPermanentlyDenied ||
+                            notifStatus.isRestricted)) {
+                      await _openSystemSettings();
+                    }
+                    overlayGranted = await _overlayGranted()
+                        ? true
+                        : await _requestOverlayPermission();
+                  }
+                  bubbleController.toggleBubble(
+                    enable: true,
+                    hasNotifPermission: notifGranted,
+                    hasOverlayPermission: overlayGranted,
+                    bubbleModeOnEnable: _bubbleModeForPlatform,
+                    updateSettings: update,
+                  );
+                },
+                footer: !_isAndroid || bubble.overlayGranted
                     ? null
                     : SettingsLink(
                         palette: p,
                         label: s.grantOverlayPermission,
-                        onTap: () => _showPermissionSheet(
-                          context,
-                          title: s.bubbleTitle,
-                          dismissLabel: s.dismiss,
-                          onDismiss:
-                              bubbleController.dismissOverlayPermissionSheet,
-                        ),
+                        onTap: () async {
+                          if (_isAndroid) {
+                            await _openSystemSettings();
+                            return;
+                          }
+                          _showPermissionSheet(
+                            context,
+                            title: s.bubbleTitle,
+                            dismissLabel: s.dismiss,
+                            onDismiss:
+                                bubbleController.dismissOverlayPermissionSheet,
+                          );
+                        },
                       ),
               ),
               if (settings.floatingBubbleEnabled) ...[
@@ -254,14 +388,6 @@ class AppTraceSettingsTab extends ConsumerWidget {
               ],
               SettingsSwitchRow(
                 palette: p,
-                title: s.persistentNotificationTitle,
-                subtitle: s.persistentNotificationSubtitle,
-                value: settings.persistentNotificationEnabled,
-                onChanged: (v) =>
-                    update((c) => c.copyWith(persistentNotificationEnabled: v)),
-              ),
-              SettingsSwitchRow(
-                palette: p,
                 title: s.vibrationTitle,
                 subtitle: s.vibrationSubtitle,
                 value: settings.vibrateOnAlert,
@@ -274,24 +400,25 @@ class AppTraceSettingsTab extends ConsumerWidget {
             palette: p,
             title: s.securitySection,
             children: [
-              SettingsSwitchRow(
-                palette: p,
-                title: s.biometricTitle,
-                subtitle: s.biometricSubtitle,
-                value: settings.biometricLockEnabled,
-                onChanged: (v) =>
-                    update((c) => c.copyWith(biometricLockEnabled: v)),
-                footer: SettingsLink(
+              if (!kIsWeb)
+                SettingsSwitchRow(
                   palette: p,
-                  label: s.viewLockScreen,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const BiometricLockScreen(),
+                  title: s.biometricTitle,
+                  subtitle: s.biometricSubtitle,
+                  value: settings.biometricLockEnabled,
+                  onChanged: (v) =>
+                      update((c) => c.copyWith(biometricLockEnabled: v)),
+                  footer: SettingsLink(
+                    palette: p,
+                    label: s.viewLockScreen,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const BiometricLockScreen(),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              if (settings.biometricLockEnabled)
+              if (!kIsWeb && settings.biometricLockEnabled)
                 SettingsChoiceBlock(
                   palette: p,
                   title: s.unlockGracePeriod,

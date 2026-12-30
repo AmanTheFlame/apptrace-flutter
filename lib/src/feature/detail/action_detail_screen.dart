@@ -118,7 +118,10 @@ class _AppTraceActionDetailScreenState
     final log = _log;
     final event = _event;
     if (event != null) {
-      ref.read(eventDetailProvider.notifier).loadEvent(event);
+      Future.microtask(() {
+        if (!mounted) return;
+        ref.read(eventDetailProvider.notifier).loadEvent(event);
+      });
     }
     final saved = log != null
         ? memory.networkDetailTabs[log.id]

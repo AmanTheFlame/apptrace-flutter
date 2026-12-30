@@ -2,6 +2,7 @@
 library;
 
 export 'format/curl_formatter.dart';
+export 'listener/apptrace_crash_listener.dart';
 export 'model/db_entry.dart';
 export 'model/inspector_settings.dart';
 export 'model/mock_rule.dart';

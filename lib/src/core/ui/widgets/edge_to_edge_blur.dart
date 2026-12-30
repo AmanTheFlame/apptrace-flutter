@@ -11,19 +11,27 @@ class AppTraceEdgeToEdge extends StatelessWidget {
   final AppTracePalette palette;
   final Widget child;
   final double blurSigma;
+  final Color? statusBarBackgroundColor;
+  final Brightness? statusBarIconBrightnessOverride;
 
   const AppTraceEdgeToEdge({
     super.key,
     required this.palette,
     required this.child,
     this.blurSigma = 16,
+    this.statusBarBackgroundColor,
+    this.statusBarIconBrightnessOverride,
   });
 
   @override
   Widget build(BuildContext context) {
     final topInset = MediaQuery.paddingOf(context).top;
-    final iconBrightness = palette.isDark ? Brightness.light : Brightness.dark;
-    final iosBrightness = palette.isDark ? Brightness.dark : Brightness.light;
+    final iconBrightness =
+        statusBarIconBrightnessOverride ??
+        (palette.isDark ? Brightness.light : Brightness.dark);
+    final iosBrightness = iconBrightness == Brightness.light
+        ? Brightness.dark
+        : Brightness.light;
 
     final overlayStyle = SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -48,26 +56,28 @@ class AppTraceEdgeToEdge extends StatelessWidget {
               right: 0,
               height: topInset,
               child: IgnorePointer(
-                child: ClipRect(
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(
-                      sigmaX: blurSigma,
-                      sigmaY: blurSigma,
-                    ),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            palette.surface.withValues(alpha: 0.88),
-                            palette.surface.withValues(alpha: 0.72),
-                          ],
+                child: statusBarBackgroundColor != null
+                    ? ColoredBox(color: statusBarBackgroundColor!)
+                    : ClipRect(
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(
+                            sigmaX: blurSigma,
+                            sigmaY: blurSigma,
+                          ),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  palette.surface.withValues(alpha: 0.88),
+                                  palette.surface.withValues(alpha: 0.72),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                ),
               ),
             ),
         ],

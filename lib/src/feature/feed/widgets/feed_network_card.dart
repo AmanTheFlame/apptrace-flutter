@@ -119,9 +119,6 @@ class FeedNetworkCard extends StatelessWidget {
     final p = palette;
     final secure = log.uri?.scheme == 'https';
     final lockColor = secure ? p.info : p.warning;
-    final timeText = log.isCached && !log.isMocked
-        ? '${strings.badgeCached} · $time'
-        : time;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -164,6 +161,7 @@ class FeedNetworkCard extends StatelessWidget {
                 style: AppTraceTokens.titleMd(p.onSurface),
               ),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(
                     secure ? Icons.lock_outline : Icons.lock_open_outlined,
@@ -179,36 +177,55 @@ class FeedNetworkCard extends StatelessWidget {
                       style: AppTraceTokens.bodySm(p.onSurfaceVariant),
                     ),
                   ),
+                  if (log.isMocked) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      strings.badgeMocked,
+                      style: AppTraceTokens.labelXs(p.primary),
+                    ),
+                  ],
                 ],
               ),
-              if (log.isMocked)
-                Text(
-                  strings.badgeMocked,
-                  style: AppTraceTokens.bodySm(p.primary),
-                ),
-              Text(
-                timeText,
-                style: AppTraceTokens.bodySm(
-                  log.isCached && !log.isMocked ? p.info : p.onSurfaceVariant,
-                ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      time,
+                      style: AppTraceTokens.bodySm(
+                        log.isCached && !log.isMocked
+                            ? p.info
+                            : p.onSurfaceVariant,
+                      ).copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      duration,
+                      textAlign: TextAlign.center,
+                      style: AppTraceTokens.bodySm(
+                        p.onSurfaceVariant,
+                      ).copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      size,
+                      textAlign: TextAlign.end,
+                      style: AppTraceTokens.bodySm(
+                        p.onSurfaceVariant,
+                      ).copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
-          ),
-        ),
-        SizedBox(
-          width: 64,
-          child: Text(
-            duration,
-            textAlign: TextAlign.center,
-            style: AppTraceTokens.bodySm(p.onSurfaceVariant),
-          ),
-        ),
-        SizedBox(
-          width: 64,
-          child: Text(
-            size,
-            textAlign: TextAlign.end,
-            style: AppTraceTokens.bodySm(p.onSurfaceVariant),
           ),
         ),
       ],

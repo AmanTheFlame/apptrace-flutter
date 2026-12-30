@@ -25,11 +25,17 @@ class AppTrace {
     AppTraceConfig config = const AppTraceConfig(),
     bool enableCrashHandler = true,
     bool enableAnrWatchdog = true,
+    AppTraceCrashListener? onCrashListener,
   }) => AppTraceCore.init(
     config: config,
     enableCrashHandler: enableCrashHandler,
     enableAnrWatchdog: enableAnrWatchdog,
+    onCrashListener: onCrashListener,
   );
+
+  /// Registers or clears a custom crash listener callback.
+  static void setOnCrashListener(AppTraceCrashListener? listener) =>
+      AppTraceCore.setOnCrashListener(listener);
 
   /// Removes the crash hook and stops the ANR watchdog.
   static Future<void> shutdown() => AppTraceCore.shutdown();

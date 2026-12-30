@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'package:apptrace_flutter/src/core/ui/apptrace_core_ui.dart';
-import 'package:apptrace_flutter/src/feature/feed/widgets/feed_chip.dart';
 
-/// Horizontal row of feed page chips, each with its item count.
+/// Feed type selector rendered as a tab bar (All/HTTP/Crash/ANR/Event).
 class FeedFilterChipsRow extends StatelessWidget {
   final AppTracePalette palette;
   final List<String> labels;
@@ -20,19 +19,61 @@ class FeedFilterChipsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
+    final p = palette;
+    final selected = selectedIndex.clamp(0, labels.length - 1);
+    return ColoredBox(
+      color: p.surface,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          for (var i = 0; i < labels.length; i++) ...[
-            FeedChip(
-              palette: palette,
-              label: labels[i],
-              selected: selectedIndex == i,
-              onTap: () => onSelect(i),
-            ),
-            if (i < labels.length - 1) const SizedBox(width: 8),
-          ],
+          Row(
+            children: [
+              for (var i = 0; i < labels.length; i++)
+                Expanded(
+                  child: InkWell(
+                    onTap: () => onSelect(i),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          height: AppTraceTokens.tabBarItemHeight,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            child: Center(
+                              child: Text(
+                                labels[i],
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: i == selected
+                                      ? p.primary
+                                      : p.onSurfaceVariant,
+                                  fontWeight: i == selected
+                                      ? FontWeight.w700
+                                      : FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Container(
+                          height: 2,
+                          width: double.infinity,
+                          color: i == selected ? p.primary : p.surface,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          Divider(
+            height: 1,
+            thickness: 1,
+            color: p.outlineVariant.withValues(alpha: 0.5),
+          ),
         ],
       ),
     );

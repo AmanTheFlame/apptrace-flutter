@@ -28,9 +28,7 @@ void main() {
     onOpenInspector: () {
       final navigator = _navigatorKey.currentState;
       if (navigator != null) {
-        navigator.push<void>(
-          MaterialPageRoute<void>(builder: (_) => const AppTraceInspectorHub()),
-        );
+        AppTraceInspectorHub.open(navigator.context);
       }
     },
   );

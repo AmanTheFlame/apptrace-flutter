@@ -85,6 +85,9 @@ MaterialApp(
 AppTraceInspectorHub.open(context, title: 'AppTrace');
 ```
 
+On **Web**, `AppTraceInspectorHub.open(...)` launches AppTrace in a **new browser tab**.
+Biometric lock controls are shown only on **Android/iOS**.
+
 ### 4. Log Events, Crashes, ANRs, and Mock Rules
 
 ```dart
