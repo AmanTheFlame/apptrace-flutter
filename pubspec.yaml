@@ -1,6 +1,6 @@
 name: apptrace_flutter
 description: "Cross-platform Flutter network, crash, ANR, and event inspector with built-in API mocking and a customizable in-app Inspector Hub."
-version: 0.0.1
+version: 0.0.2
 homepage: https://github.com/AmanTheFlame/apptrace-flutter
 repository: https://github.com/AmanTheFlame/apptrace-flutter
 issue_tracker: https://github.com/AmanTheFlame/apptrace-flutter/issues
